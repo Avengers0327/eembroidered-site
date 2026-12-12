@@ -167,6 +167,8 @@
     ".eed-pick{position:relative;width:32px;height:32px;border-radius:50%;overflow:hidden;border:2px dashed #B5AC9B;cursor:pointer}" +
     ".eed-pick input{position:absolute;inset:-8px;width:56px;height:56px;border:none;padding:0;cursor:pointer}" +
     ".eed-hex{width:92px!important;font-family:monospace!important;font-size:.92rem!important;padding:6px 8px!important}" +
+    ".eed-field select optgroup{font-size:.72rem;font-weight:700;font-style:normal;text-transform:uppercase;letter-spacing:.08em;color:#9A948A;background:#F3F0EA}" +
+    ".eed-field select option{font-size:1rem;font-weight:400;color:#2A2620;background:#fff;padding-left:14px}" +
     ".eed-adv{margin-top:6px;border-top:1px solid rgba(42,38,32,.12);padding-top:10px}" +
     ".eed-adv summary{cursor:pointer;font-weight:600;color:#57534A;font-size:.9rem}" +
     ".eed-adv .eed-field{margin-top:12px}" +
@@ -686,7 +688,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       FONTS.forEach(function (f) { (groups[f.group] = groups[f.group] || []).push(f.name); });
       if (customFonts.length) groups["Your fonts"] = customFonts.slice();
       Object.keys(groups).forEach(function (g) {
-        html += '<optgroup label="' + esc(g) + '">' + groups[g].map(function (n) {
+        html += '<optgroup label="— ' + esc(g) + ' —">' + groups[g].map(function (n) {
           return '<option value="' + esc(n) + '" style="font-family:\'' + esc(n) + '\'"' + (n === current ? " selected" : "") + ">" + esc(n) + "</option>";
         }).join("") + "</optgroup>";
       });
