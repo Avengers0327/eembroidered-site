@@ -36,8 +36,8 @@
     tote: { src: "/mockups/tote.webp", widthIn: 16.5, zones: [
       { label: "Center", x: 0.22, y: 0.42, w: 0.56, h: 0.44, fill: 0.9 } ] },
     towel: { src: "/mockups/towel.webp", widthIn: 30, zones: [
-      { label: "Above the border", x: 0.30, y: 0.50, w: 0.40, h: 0.18, fill: 0.9 },
-      { label: "Center",           x: 0.30, y: 0.25, w: 0.40, h: 0.30, fill: 0.9 } ] }
+      { label: "Top center", x: 0.30, y: 0.18, w: 0.40, h: 0.28, fill: 0.9 },
+      { label: "Woven band", x: 0.25, y: 0.64, w: 0.50, h: 0.085, fill: 0.85 } ] }
   };
 
   /* ---------- fonts: a library of Google Fonts that read well in thread ---------- */
