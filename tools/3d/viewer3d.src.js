@@ -7,87 +7,227 @@
    front and back of the 3D model, tinted the garment color, and
    the customer's design is projected on top. The sides, where no
    photo reaches, get plain fabric in the same color.
+
+   The shirt and hoodie models were made from flat-lay photos, so
+   they're "inflated" here into the round shape of a body wearing
+   them (an invisible mannequin).
    ========================================================== */
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, AmbientLight,
-  Mesh, Group, MeshStandardMaterial, CanvasTexture, Texture, Box3, Vector3, Vector2,
-  SphereGeometry, BufferGeometry, Float32BufferAttribute, TubeGeometry, CatmullRomCurve3,
-  BoxGeometry, DoubleSide, SRGBColorSpace, LinearFilter, LinearMipmapLinearFilter, Color, MathUtils
+  WebGLRenderer, Scene, PerspectiveCamera, DirectionalLight,
+  Mesh, Group, MeshPhysicalMaterial, MeshBasicMaterial, CanvasTexture, Texture, Box3, Vector3, Vector2,
+  SphereGeometry, BufferGeometry, Float32BufferAttribute, TubeGeometry, CatmullRomCurve3, PlaneGeometry,
+  BoxGeometry, DoubleSide, SRGBColorSpace, LinearFilter, LinearMipmapLinearFilter, Color, MathUtils,
+  PMREMGenerator, NeutralToneMapping
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-/* ---------- the models ---------- */
-// depth: how puffy the model is front-to-back, relative to its height.
+/* ---------- the models ----------
+   inflate: how round the body inside the garment is (front-to-back).
+   photo:   false = don't paint the product photo onto it (the model's
+            shape doesn't match the photo closely enough). */
 const MODELS = {
-  tshirt: { glb: "/models/tshirt.glb", depth: 0.2 },
-  hoodie: { glb: "/models/hoodie.glb" },
-  hat: { build: buildHat, elev: 0.28 },
+  tshirt: { glb: "/models/tshirt.glb", inflate: 0.34, worn: true },
+  hoodie: { glb: "/models/hoodie.glb", inflate: 0.37, worn: true },
+  hat: { build: buildHat, elev: 0.3, photo: false, fit: 0.8 },
   tote: { build: buildTote },
   towel: { build: buildTowel }
 };
 export const shapes = Object.keys(MODELS);
 
-function buildHat() {
-  const g = new Group();
-  // structured crown: taller at the front, rounding off to the back
-  const crown = new SphereGeometry(1, 72, 36, 0, Math.PI * 2, 0, Math.PI / 2);
-  const p = crown.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const front = Math.max(0, z);                 // 0 at the back .. 1 at the front
-    p.setY(i, y * (1.02 + 0.26 * front));
-    p.setZ(i, z * 1.08);
-  }
-  crown.computeVertexNormals();
-  g.add(new Mesh(crown));
-  const btn = new SphereGeometry(0.07, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  btn.translate(0, 1.0, 0);
-  g.add(new Mesh(btn));
-  // pre-curved brim: out from the front of the crown, sloping down, sides bent lower
-  const pos = [], idx = [], U = 48, V = 12;
-  for (let i = 0; i <= U; i++) {
-    // only the front half of the crown gets a brim, tapering to nothing at the sides
-    const u = i / U * 2 - 1, a = u * Math.PI * 0.36;
-    const ix = Math.sin(a), iz = Math.cos(a) * 1.08;
-    const dx = Math.sin(a) * 0.3, dz = 1, dl = Math.hypot(dx, dz);
-    const len = 0.04 + 0.92 * Math.sqrt(Math.max(0, 1 - u * u));
-    for (let j = 0; j <= V; j++) {
-      const v = j / V, L = len * v;
-      pos.push(ix + dx / dl * L, -0.01 - L * 0.22 - 0.3 * Math.pow(Math.abs(u), 1.6) * v, iz + dz / dl * L);
+/* ---------- inflate a flat-lay garment into a worn one ----------
+   Every point is pushed out front (or back) by how far it is from
+   the garment's outline: sleeves become tubes, the body becomes an
+   oval torso, and the outline itself stays exactly where the photo
+   has it, so the projected photo still lines up. */
+function inflate(root, amount) {
+  let mesh = null;
+  root.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  if (!mesh) return;
+  let g = mesh.geometry;
+  g.deleteAttribute("normal"); if (g.attributes.uv) g.deleteAttribute("uv");
+  g = mergeVertices(g, 1e-4);
+  g.computeVertexNormals();      // which way each point faces tells front from back
+  mesh.geometry = g;
+  const nrm = g.attributes.normal;
+  const p = g.attributes.position, idx = g.index.array;
+  g.computeBoundingBox();
+  const bb = g.boundingBox, Hraw = bb.max.y - bb.min.y, zc = (bb.max.z + bb.min.z) / 2;
+  // 1. the outline, drawn into a grid
+  const G = 256, cell = Math.max(bb.max.x - bb.min.x, Hraw) / (G - 10);
+  const ox = bb.min.x - 5 * cell, oy = bb.min.y - 5 * cell;
+  const nx = Math.ceil((bb.max.x - bb.min.x) / cell) + 10, ny = Math.ceil(Hraw / cell) + 10;
+  const mask = new Uint8Array(nx * ny);
+  for (let t = 0; t < idx.length; t += 3) {
+    const ax = (p.getX(idx[t]) - ox) / cell, ay = (p.getY(idx[t]) - oy) / cell;
+    const bx = (p.getX(idx[t + 1]) - ox) / cell, by = (p.getY(idx[t + 1]) - oy) / cell;
+    const cx = (p.getX(idx[t + 2]) - ox) / cell, cy = (p.getY(idx[t + 2]) - oy) / cell;
+    const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (Math.abs(area) < 1e-6) continue;
+    const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), x1 = Math.min(nx - 1, Math.ceil(Math.max(ax, bx, cx)));
+    const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), y1 = Math.min(ny - 1, Math.ceil(Math.max(ay, by, cy)));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x + 0.5, py = y + 0.5;
+      const w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area;
+      const w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
+      if (w0 >= -0.02 && w1 >= -0.02 && 1 - w0 - w1 >= -0.02) mask[y * nx + x] = 1;
     }
   }
+  // 2. distance from the outline (two-pass chamfer)
+  const D = new Float32Array(nx * ny);
+  for (let i = 0; i < D.length; i++) D[i] = mask[i] ? 1e9 : 0;
+  const a = 1, b = Math.SQRT2;
+  for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
+    const i = y * nx + x; if (!D[i]) continue;
+    D[i] = Math.min(D[i], D[i - 1] + a, D[i - nx] + a, D[i - nx - 1] + b, D[i - nx + 1] + b);
+  }
+  for (let y = ny - 2; y > 0; y--) for (let x = nx - 2; x > 0; x--) {
+    const i = y * nx + x; if (!D[i]) continue;
+    D[i] = Math.min(D[i], D[i + 1] + a, D[i + nx] + a, D[i + nx + 1] + b, D[i + nx - 1] + b);
+  }
+  // 3. height = a round profile over that distance, smoothed so there's no ridge down the middle
+  const k = amount * Math.sqrt(Hraw);
+  let h = new Float32Array(nx * ny);
+  for (let i = 0; i < h.length; i++) h[i] = mask[i] ? k * Math.sqrt(D[i] * cell) : 0;
+  const tmp = new Float32Array(nx * ny), R = 4;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      let s = 0, n = 0;
+      for (let d = -R; d <= R; d++) { const xx = x + d; if (xx >= 0 && xx < nx) { s += h[y * nx + xx]; n++; } }
+      tmp[y * nx + x] = s / n;
+    }
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      let s = 0, n = 0;
+      for (let d = -R; d <= R; d++) { const yy = y + d; if (yy >= 0 && yy < ny) { s += tmp[yy * nx + x]; n++; } }
+      h[y * nx + x] = mask[y * nx + x] ? s / n : 0;
+    }
+  }
+  const sample = (x, y) => {
+    const fx = (x - ox) / cell - 0.5, fy = (y - oy) / cell - 0.5;
+    const x0 = Math.max(0, Math.min(nx - 2, Math.floor(fx))), y0 = Math.max(0, Math.min(ny - 2, Math.floor(fy)));
+    const tx = Math.min(1, Math.max(0, fx - x0)), ty = Math.min(1, Math.max(0, fy - y0));
+    const i = y0 * nx + x0;
+    return (h[i] * (1 - tx) + h[i + 1] * tx) * (1 - ty) + (h[i + nx] * (1 - tx) + h[i + nx + 1] * tx) * ty;
+  };
+  // 4. move each point out to the surface of the body
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const s = nrm.getZ(i) * 3 + (z - zc) / (bb.max.z - zc + 1e-6) >= 0 ? 1 : -1;
+    // the chest sits a little fuller than the back
+    p.setZ(i, zc + s * sample(x, y) * (s > 0 ? 1.06 : 0.94));
+  }
+  p.needsUpdate = true;
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+}
+
+/* ---------- a structured six-panel baseball cap ---------- */
+function buildHat() {
+  const g = new Group();
+  const RX = 1, RZ = 1.12, HT = 1.02, AW = 0.36, AH = 0.55;
+  // t = angle around the head (0 = front), ph = 0 at the bottom edge .. PI/2 at the button
+  const crownPt = (t, ph) => {
+    const fr = (1 + Math.cos(t)) / 2;                  // 1 at the front .. 0 at the back
+    const hf = Math.pow(Math.cos(ph), 1 - 0.5 * fr);   // the front panels stand up straighter
+    const sp = Math.sin(ph);
+    return new Vector3(Math.sin(t) * RX * hf, 0.08 * (1 - fr) * (1 - sp) + HT * sp, Math.cos(t) * RZ * hf - 0.08 * sp);
+  };
+  const wrapPi = (t) => { let d = t - Math.PI; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+  // the opening above the strap: the bottom edge rises in a smooth arch at the back
+  const archAt = (t) => { const d = Math.abs(wrapPi(t)) / AW; return d < 1 ? AH * Math.pow(1 - d * d, 0.6) : 0; };
+  const T = 160, P = 44, pos = [], ind = [];
+  for (let i = 0; i <= T; i++) for (let j = 0; j <= P; j++) {
+    const t = i / T * Math.PI * 2, lo = archAt(t);
+    const v = crownPt(t, lo + (Math.PI / 2 - lo) * j / P); pos.push(v.x, v.y, v.z);
+  }
+  for (let i = 0; i < T; i++) for (let j = 0; j < P; j++) {
+    const a = i * (P + 1) + j, b = a + P + 1;
+    ind.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  let crown = new BufferGeometry();
+  crown.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  crown.setIndex(ind);
+  crown = mergeVertices(crown, 1e-5);
+  crown.computeVertexNormals();
+  g.add(new Mesh(crown));
+
+  // raised seams between the panels
+  const outward = (v) => new Vector3(v.x, (v.y - 0.3) * 0.7, v.z).normalize().multiplyScalar(0.006).add(v);
+  for (let s = 0; s < 6; s++) {
+    const t = s * Math.PI / 3, pts = [];
+    const start = s === 3 ? AH + 0.01 : 0.01;
+    for (let k = 0; k <= 24; k++) pts.push(outward(crownPt(t, start + (Math.PI / 2 - 0.03 - start) * k / 24)));
+    g.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 48, 0.009, 6, false)));
+  }
+  // the button on top
+  const btn = new SphereGeometry(0.08, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  btn.scale(1, 0.55, 1); btn.translate(0, HT - 0.01, -0.08);
+  g.add(new Mesh(btn));
+  // the strap across the back opening
+  const sp = [], si = [], SN = 24;
+  for (let i = 0; i <= SN; i++) {
+    const t = Math.PI - AW * 1.1 + (2 * AW * 1.1) * i / SN;
+    const v = crownPt(t, 0);
+    sp.push(v.x * 0.99, 0.0, v.z * 0.99, v.x * 0.99, 0.085, v.z * 0.99);
+    if (i < SN) { const a = i * 2; si.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  const strap = new BufferGeometry();
+  strap.setAttribute("position", new Float32BufferAttribute(sp, 3)); strap.setIndex(si); strap.computeVertexNormals();
+  g.add(new Mesh(strap));
+
+  // the brim: a D shape out from the front, pre-curved, with some thickness
+  const U = 64, V = 16, TB = Math.PI * 0.47, TH = 0.03, top = [], bot = [];
+  for (let i = 0; i <= U; i++) {
+    const u = i / U * 2 - 1, t = u * TB;
+    const ix = Math.sin(t) * RX * 0.995, iz = Math.cos(t) * RZ * 0.995;
+    const xo = Math.sin(t) * 1.03, zo = Math.cos(t) * RZ + 0.95 * Math.sqrt(Math.max(0, 1 - u * u));
+    const len = Math.hypot(xo - ix, zo - iz);
+    for (let j = 0; j <= V; j++) {
+      const v = j / V, d = len * v;
+      const x = ix + (xo - ix) * v, z = iz + (zo - iz) * v;
+      const y = -d * (0.14 + 0.42 * u * u);
+      top.push(x, y, z); bot.push(x, y - TH, z);
+    }
+  }
+  const bp = top.concat(bot), bi = [], off = (U + 1) * (V + 1);
   for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) {
     const a = i * (V + 1) + j, b = a + V + 1;
-    idx.push(a, b, a + 1, b, b + 1, a + 1);
+    bi.push(a, a + 1, b, b, a + 1, b + 1);
+    bi.push(off + a, off + b, off + a + 1, off + b, off + b + 1, off + a + 1);
+  }
+  for (let i = 0; i < U; i++) { // rounded front edge
+    const a = i * (V + 1) + V, b = a + V + 1;
+    bi.push(a, b, off + a, off + a, b, off + b);
   }
   const brim = new BufferGeometry();
-  brim.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  brim.setIndex(idx);
-  brim.computeVertexNormals();
+  brim.setAttribute("position", new Float32BufferAttribute(bp, 3)); brim.setIndex(bi); brim.computeVertexNormals();
   g.add(new Mesh(brim));
   return g;
 }
 
+/* ---------- a canvas tote, filled out like it has things in it ---------- */
 function buildTote() {
   const g = new Group();
-  const body = new BoxGeometry(1, 1, 0.1, 32, 32, 2);
+  const body = new BoxGeometry(1, 1, 0.1, 40, 40, 4);
   const p = body.attributes.position;
-  for (let i = 0; i < p.count; i++) { // pillow it out like a filled canvas bag
+  for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const puff = 0.07 * Math.cos(Math.PI * x) * Math.cos(Math.PI * y * 0.9);
-    p.setZ(i, Math.sign(z) * (0.012 + Math.max(0, puff)));
+    const cx = Math.max(0, Math.cos(Math.PI * x)), cy = Math.max(0, Math.cos(Math.PI * (y + 0.08) * 0.92));
+    const puff = 0.15 * Math.pow(cx, 0.55) * Math.pow(cy, 0.5);
+    p.setZ(i, Math.sign(z) * (0.01 + puff));
   }
   body.computeVertexNormals();
   g.add(new Mesh(body));
   for (const side of [1, -1]) {
     const pts = [];
-    for (let k = 0; k <= 16; k++) {
-      const t = k / 16 * Math.PI;
-      pts.push(new Vector3(-Math.cos(t) * 0.17, 0.48 + Math.sin(t) * 0.42, side * 0.03));
+    for (let k = 0; k <= 20; k++) {
+      const t = k / 20 * Math.PI;
+      pts.push(new Vector3(-Math.cos(t) * 0.17, 0.47 + Math.sin(t) * 0.42, side * (0.025 + 0.02 * Math.sin(t))));
     }
-    g.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 40, 0.018, 8, false)));
+    g.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 48, 0.02, 10, false)));
   }
   return g;
 }
@@ -96,9 +236,12 @@ function buildTowel() {
   return new Mesh(new RoundedBoxGeometry(1, 1.13, 0.1, 4, 0.035));
 }
 
-/* ---------- the material: photo + color + design, projected ---------- */
+/* ---------- the material: fabric + photo + color + design, projected ---------- */
 function makeMaterial(u) {
-  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, side: DoubleSide });
+  const m = new MeshPhysicalMaterial({
+    color: 0xffffff, roughness: 0.9, metalness: 0, side: DoubleSide,
+    sheen: 0.35, sheenRoughness: 0.8, sheenColor: new Color(0xffffff)   // soft fabric glow at the edges
+  });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
@@ -110,27 +253,29 @@ varying vec3 vObjPos;
 varying vec3 vObjN;
 uniform sampler2D uPhotoF; uniform sampler2D uPhotoB;
 uniform sampler2D uArtF; uniform sampler2D uArtB;
-uniform float uHasB; uniform vec2 uMin; uniform vec2 uSize;
+uniform float uHasB; uniform float uPhotoOn; uniform vec2 uMin; uniform vec2 uSize;
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }`)
       .replace("#include <map_fragment>", `
 vec2 uvF = (vObjPos.xy - uMin) / uSize;
 vec2 uvB = vec2(1.0 - uvF.x, uvF.y);
 float nz = normalize(vObjN).z;
-float wF = smoothstep(0.02, 0.5, nz);
-float wB = smoothstep(0.02, 0.5, -nz);
+float wF = smoothstep(0.0, 0.45, nz);
+float wB = smoothstep(0.0, 0.45, -nz);
 bool inside = uvF.x > 0.0 && uvF.x < 1.0 && uvF.y > 0.0 && uvF.y < 1.0;
 vec4 pF = inside ? texture2D(uPhotoF, uvF) : vec4(0.0);
 vec4 pB = inside ? texture2D(uPhotoB, uvB) : vec4(0.0);
-// the photo's folds and shading, as a brightness multiplier around 1
-float sF = clamp(lum(pF.rgb) / 0.86, 0.35, 1.12);
-float sB = clamp(lum(pB.rgb) / 0.86, 0.35, 1.12);
-float aF = wF * pF.a, aB = wB * pB.a * uHasB;
+// the photo's folds and seams, as a brightness multiplier around 1 (the 3D lights do the rest)
+float sF = clamp(pow(lum(pF.rgb) / 0.84, 1.25), 0.3, 1.1);
+float sB = clamp(pow(lum(pB.rgb) / 0.84, 1.25), 0.3, 1.1);
+// fade out near the photo's outline, where its edge pixels are light
+float eF = pow(pF.a, 6.0), eB = pow(pB.a, 6.0);
+float aF = wF * eF * uPhotoOn, aB = wB * eB * uHasB * uPhotoOn;
 float shade = mix(1.0, sF, aF) * mix(1.0, sB, aB);
 diffuseColor.rgb *= shade;
 vec4 dF = inside ? texture2D(uArtF, uvF) : vec4(0.0);
 vec4 dB = inside ? texture2D(uArtB, uvB) : vec4(0.0);
-diffuseColor.rgb = mix(diffuseColor.rgb, dF.rgb * mix(1.0, sF, 0.8), dF.a * wF);
-diffuseColor.rgb = mix(diffuseColor.rgb, dB.rgb * mix(1.0, sB, 0.8), dB.a * wB);
+diffuseColor.rgb = mix(diffuseColor.rgb, dF.rgb * mix(1.0, sF, 0.7 * uPhotoOn), dF.a * smoothstep(0.0, 0.25, nz));
+diffuseColor.rgb = mix(diffuseColor.rgb, dB.rgb * mix(1.0, sB, 0.7 * uPhotoOn), dB.a * smoothstep(0.0, 0.25, -nz));
 `);
   };
   return m;
@@ -152,6 +297,14 @@ function tex(src) {
 function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 }
+// a soft shadow under the item, so it doesn't float in space
+function shadowTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const x = c.getContext("2d"), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, "rgba(40,30,20,0.42)"); gr.addColorStop(0.55, "rgba(40,30,20,0.16)"); gr.addColorStop(1, "rgba(40,30,20,0)");
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+}
 
 /* ---------- open a viewer ----------
    opts: { shape, color, photoFront, photoBack, artFront, artBack, onSlow } */
@@ -162,28 +315,42 @@ export async function open(container, opts) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = NeutralToneMapping;     // keeps garment colors true
+  renderer.toneMappingExposure = 1.05;
   aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   container.appendChild(renderer.domElement);
   const scene = new Scene();
   const camera = new PerspectiveCamera(30, 1, 0.05, 50);
 
-  scene.add(new HemisphereLight(0xffffff, 0x9a917f, 1.5));
-  scene.add(new AmbientLight(0xffffff, 0.35));
-  const key = new DirectionalLight(0xffffff, 1.5); key.position.set(1.5, 2.5, 3); scene.add(key);
-  const rim = new DirectionalLight(0xffffff, 0.8); rim.position.set(-2, 1.5, -3); scene.add(rim);
+  // photo-studio light: a soft room all around, one main light from the front left, a gentle one behind
+  const pmrem = new PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.7;
+  pmrem.dispose();
+  const key = new DirectionalLight(0xfff8ee, 1.35); key.position.set(-2.2, 2.8, 3.5); scene.add(key);
+  const fill = new DirectionalLight(0xffffff, 0.45); fill.position.set(3, 0.8, 2); scene.add(fill);
+  const back = new DirectionalLight(0xffffff, 0.9); back.position.set(1.5, 2.5, -4); scene.add(back);
 
   const [imgF, imgB] = await Promise.all([loadImage(opts.photoFront), opts.photoBack ? loadImage(opts.photoBack) : null]);
   const u = {
     uPhotoF: { value: tex(imgF) }, uPhotoB: { value: imgB ? tex(imgB) : tex(blank) }, uHasB: { value: imgB ? 1 : 0 },
+    uPhotoOn: { value: def.photo === false ? 0 : 1 },
     uArtF: { value: tex(opts.artFront || blank) }, uArtB: { value: tex(opts.artBack || blank) },
     uMin: { value: new Vector2() }, uSize: { value: new Vector2(1, 1) }
   };
   const mat = makeMaterial(u);
-  mat.color = new Color(opts.color || "#ffffff");
+  function paintColor(hex) {
+    mat.color.set(hex);
+    // sheen is a lighter version of the fabric color
+    mat.sheenColor.copy(mat.color).lerp(new Color(0xffffff), 0.25);
+  }
+  paintColor(opts.color || "#ffffff");
 
   let obj;
   if (def.glb) obj = (await new GLTFLoader().loadAsync(def.glb)).scene;
   else obj = def.build();
+  if (def.inflate) inflate(obj, def.inflate);
   obj.traverse((o) => { if (o.isMesh) o.material = mat; });
 
   // Fit the model to the photo: height 1, width matching the photo's
@@ -192,7 +359,7 @@ export async function open(container, opts) {
   let box = new Box3().setFromObject(obj), sz = box.getSize(new Vector3());
   const aspect = imgF.naturalWidth / imgF.naturalHeight;
   const sx = def.glb ? (aspect / (sz.x / sz.y)) / sz.y : 1 / sz.y;
-  obj.scale.set(sx, 1 / sz.y, def.depth ? (def.depth / (sz.z / sz.y)) / sz.y : 1 / sz.y);
+  obj.scale.set(sx, 1 / sz.y, 1 / sz.y);
   box = new Box3().setFromObject(obj); const c = box.getCenter(new Vector3());
   obj.position.sub(c);
   obj.updateMatrixWorld(true);
@@ -203,16 +370,23 @@ export async function open(container, opts) {
   u.uMin.value.set(Math.min(lo.x, hi.x), Math.min(lo.y, hi.y));
   u.uSize.value.set(Math.abs(hi.x - lo.x), Math.abs(hi.y - lo.y));
 
+  const fitSize = fb.getSize(new Vector3());
+  const shTex = shadowTexture();
+  const shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set(fitSize.x * 1.15, Math.max(fitSize.z * 2.2, 0.35), 1);
+  shadow.position.y = fb.min.y - (def.worn ? 0.07 : 0.004);
+  scene.add(shadow);
+
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enablePan = false;
   controls.enableDamping = true; controls.dampingFactor = 0.09;
-  controls.minPolarAngle = Math.PI * 0.3; controls.maxPolarAngle = Math.PI * 0.68;
+  controls.minPolarAngle = Math.PI * 0.28; controls.maxPolarAngle = Math.PI * (def.worn ? 0.58 : 0.62);
   // how far back the camera sits so the whole item fits at any angle
-  const fitSize = new Box3().setFromObject(obj).getSize(new Vector3());
   const halfW = Math.hypot(fitSize.x, fitSize.z) / 2, halfH = fitSize.y / 2, halfD = Math.max(fitSize.x, fitSize.z) / 2;
   function fitDistance() {
     const t = Math.tan(MathUtils.degToRad(camera.fov / 2));
-    return Math.max(halfH * 1.3 / t, halfW * 1.12 / (t * camera.aspect)) + halfD;
+    return (Math.max(halfH * 1.3 / t, halfW * 1.12 / (t * camera.aspect)) + halfD) * (def.fit || 1);
   }
   let fitted = false;
   camera.position.set(0, 0.06, 3);
@@ -227,7 +401,7 @@ export async function open(container, opts) {
     camera.updateProjectionMatrix();
     const d = fitDistance();
     controls.minDistance = d * 0.5; controls.maxDistance = d * 1.4;
-    if (!fitted) { camera.position.set(0, (def.elev || 0.06) * d, d); fitted = true; }
+    if (!fitted) { camera.position.set(0, (def.elev || 0.1) * d, d); fitted = true; }
     controls.update();
     request();
   }
@@ -249,9 +423,8 @@ export async function open(container, opts) {
       if (k >= 1) { const done = spin.done; spin = null; if (done) done(); } else moving = true;
     }
     if (controls.update()) moving = true;
-    const t0 = performance.now();
     renderer.render(scene, camera);
-    if (times.length < 200) times.push([t, performance.now() - t0]);
+    if (times.length < 200) times.push(t);
     if (moving) request();
   }
   function request() { if (!pending && !closed) { pending = true; requestAnimationFrame(frame); } }
@@ -273,7 +446,7 @@ export async function open(container, opts) {
   document.addEventListener("visibilitychange", onVis);
   spin = { from: 0, to: Math.PI * 2, ms: 2400, t0: performance.now(), done: () => {
     // median time between frames; ignored if the tab was hidden (browsers slow hidden tabs on purpose)
-    const gaps = []; for (let i = 1; i < times.length; i++) gaps.push(times[i][0] - times[i - 1][0]);
+    const gaps = []; for (let i = 1; i < times.length; i++) gaps.push(times[i] - times[i - 1]);
     gaps.sort((a, b) => a - b);
     const med = gaps.length ? gaps[gaps.length >> 1] : 0;
     api.frameMs = med;
@@ -283,19 +456,19 @@ export async function open(container, opts) {
 
   const api = {
     frameMs: 0,
-    get info() { return { dist: camera.position.length(), fov: camera.fov, aspect: camera.aspect, fit: fitDistance(), size: fitSize.toArray(), w: container.clientWidth, h: container.clientHeight }; },
-    setColor(hex) { mat.color.set(hex); request(); },
+    setColor(hex) { paintColor(hex); request(); },
     setArt(front, back) {
       u.uArtF.value.dispose(); u.uArtB.value.dispose();
       u.uArtF.value = tex(front || blank); u.uArtB.value = tex(back || blank);
       request();
     },
     view(side) { turnTo(side === "back" ? Math.PI : 0); },
-    reset() { const d = fitDistance(); camera.position.set(0, (def.elev || 0.06) * d, d); controls.update(); request(); },
+    reset() { const d = fitDistance(); camera.position.set(0, (def.elev || 0.1) * d, d); controls.update(); request(); },
     close() {
       closed = true; ro.disconnect(); controls.dispose(); document.removeEventListener("visibilitychange", onVis);
       scene.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
-      mat.dispose(); Object.values(u).forEach((x) => x.value && x.value.dispose && x.value.dispose());
+      mat.dispose(); shadow.material.dispose(); shTex.dispose(); envTex.dispose();
+      Object.values(u).forEach((x) => x.value && x.value.dispose && x.value.dispose());
       renderer.dispose(); renderer.domElement.remove();
     }
   };

@@ -219,7 +219,30 @@
     ".eed-adv .eed-field{margin-top:12px}" +
     ".eed-inline{display:flex;gap:8px}" +
     ".eed-inline input{flex:1}" +
-    ".eed-hint{color:#57534A;font-size:.95rem;margin:0}";
+    ".eed-hint{color:#57534A;font-size:.95rem;margin:0}" +
+    // the text toolbar above the preview (like Canva's)
+    ".eed-tbar{contain:inline-size;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:2px;min-height:46px;padding:4px 6px;margin:0 0 8px;background:#fff;border:1.5px solid #E4DDD0;border-radius:12px;overflow-x:auto;scrollbar-width:thin;font-family:'Inter',sans-serif}" +
+    ".eed-tbar button{flex:none;background:none;border:none;border-radius:8px;min-width:34px;height:34px;padding:0 8px;font-size:1rem;color:#1C2B3A;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-family:'Inter',sans-serif;font-weight:600}" +
+    ".eed-tbar button:hover{background:#F1E9DA}" +
+    ".eed-tbar button.on{background:#F6E1D7;color:#A64F31}" +
+    ".eed-tbar select{flex:none;width:150px;height:34px;border:1.5px solid #D9CFBD;border-radius:8px;padding:0 6px;font-size:.95rem;background:#fff;color:#1C2B3A}" +
+    ".eed-tbar select optgroup{font-size:.72rem;font-weight:700;font-style:normal;text-transform:uppercase;letter-spacing:.08em;color:#9A948A;background:#F3F0EA}" +
+    ".eed-tbar select option{font-size:1rem;font-weight:400;color:#2A2620;background:#fff}" +
+    ".eed-tb-size{flex:none;display:flex;align-items:center;border:1.5px solid #D9CFBD;border-radius:8px;height:34px;margin:0 2px}" +
+    ".eed-tb-size button{min-width:28px!important;height:30px!important;padding:0!important;font-size:1.1rem!important}" +
+    ".eed-tb-size input{width:38px;border:none;text-align:center;font:600 .95rem 'Inter',sans-serif;color:#1C2B3A;background:none;-moz-appearance:textfield;appearance:textfield;padding:0}" +
+    ".eed-tb-size input::-webkit-inner-spin-button,.eed-tb-size input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}" +
+    ".eed-tb-sep{flex:none;width:1px;height:22px;background:#E4DDD0;margin:0 4px}" +
+    ".eed-tb-color{flex-direction:column;gap:1px!important}" +
+    ".eed-tb-color b{font-family:Georgia,serif;font-size:1.05rem;line-height:1}" +
+    ".eed-tb-color i{display:block;width:20px;height:4px;border-radius:2px;border:1px solid rgba(0,0,0,.15)}" +
+    ".eed-tb-hint{color:#8A8375;font-size:.92rem;padding:0 6px;white-space:nowrap}" +
+    ".eed-pop{position:absolute;z-index:8;background:#fff;border-radius:12px;box-shadow:0 12px 32px rgba(28,43,58,.22);padding:14px 16px;width:300px;max-width:calc(100% - 20px);font-family:'Inter',sans-serif}" +
+    ".eed-pop[hidden]{display:none}" +
+    ".eed-pop h5{margin:0 0 10px;font-size:.95rem;color:#1C2B3A}" +
+    ".eed-inline-edit{position:absolute;z-index:4;margin:0;border:none;outline:none;background:transparent;resize:none;overflow:hidden;white-space:pre;box-sizing:border-box;" +
+      "box-shadow:0 0 0 1.5px " + SEL + ";border-radius:2px;transform-origin:50% 50%;user-select:text;-webkit-user-select:text;caret-color:" + SEL + "}" +
+    ".eed-inline-edit::selection{background:rgba(125,42,232,.28)}";
 
   function injectCss() {
     if (document.getElementById("eed-css")) return;
@@ -317,7 +340,14 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       '<button type="button" data-a="del" title="Delete">🗑</button>' +
       '<span class="sz"></span>';
     var tip = el("p", "eed-tip", "Tap something to select it. Drag to move, pull a corner to resize, spin the round handle to rotate.");
-    stage.appendChild(top); stage.appendChild(canvas); stage.appendChild(floatBar); stage.appendChild(tip);
+    var tbar = el("div", "eed-tbar");
+    tbar.setAttribute("role", "toolbar"); tbar.setAttribute("aria-label", "Edit the selected words or picture");
+    var pop = el("div", "eed-pop"); pop.hidden = true;
+    var editor = el("textarea", "eed-inline-edit"); editor.hidden = true;
+    editor.setAttribute("aria-label", "Type your words"); editor.spellcheck = false;
+    stage.appendChild(top); stage.appendChild(tbar); stage.appendChild(canvas); stage.appendChild(floatBar); stage.appendChild(tip);
+    stage.appendChild(pop); stage.appendChild(editor);
+    var editing = null, popKind = null;
 
     var tinted = layerCanvas(), tintedKey = "";
     var art = layerCanvas(), worn = layerCanvas();
@@ -376,7 +406,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     function textInfo(l) {
       ctx.save();
       ctx.font = fontString(l);
-      var lines = String(l.text).split("\n");
+      var lines = String(l.upper ? String(l.text).toUpperCase() : l.text).split("\n");
       var widths = lines.map(function (s) { return measureLine(ctx, l, s); });
       ctx.restore();
       var lh = l.size * l.lineHeight;
@@ -467,6 +497,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       c.save();
       c.translate(l.cx, l.cy);
       c.rotate(l.rot);
+      if (l.opacity != null && l.opacity < 1) c.globalAlpha *= l.opacity;
       if (l.type === "img") {
         var src = imageSource(l), h = l.w / l.aspect;
         if (src) {
@@ -491,6 +522,11 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
           if (l.strokeW > 0) { c.strokeStyle = l.stroke; c.lineWidth = l.strokeW * 2; draw("strokeText"); }
           c.fillStyle = l.color;
           draw("fillText");
+          if (l.underline || l.strike) {
+            var th = Math.max(1, l.size * 0.06), lw = t.widths[i];
+            if (l.underline) c.fillRect(x, y + l.size * 0.4 - th / 2, lw, th);
+            if (l.strike) c.fillRect(x, y + l.size * 0.05 - th / 2, lw, th);
+          }
         });
       }
       c.restore();
@@ -501,7 +537,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       if (!img || !layers.length) return;
       var a = art.x, w = worn.x;
       a.clearRect(0, 0, W, H);
-      layers.forEach(function (l) { paintLayer(a, l); });
+      layers.forEach(function (l) { if (l !== editing) paintLayer(a, l); }); // words being typed show in the editor instead
       w.globalCompositeOperation = "source-over";
       w.clearRect(0, 0, W, H);
       w.save(); w.setTransform(1, 0, 0, 1, 0, 0); w.drawImage(art.c, 0, 0); w.restore();
@@ -576,7 +612,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
         ? "Part of your design is outside the dotted stitch area. Move it in or make it smaller."
         : (layers.length ? "Tap something to select it. Drag to move, pull a corner to resize, spin the round handle to rotate." : "Add a logo or some words to get started.");
       paintTop();
-      if (!forExport) placeFloat();
+      if (!forExport) { placeFloat(); syncTbar(); if (editing) styleEditor(); }
       if (root._onchange) root._onchange();
       if (v3d && !forExport) refresh3d();
     }
@@ -619,7 +655,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     }
 
     function placeFloat() {
-      if (!selected || drag) { floatBar.classList.remove("show"); return; }
+      if (!selected || drag || editing) { floatBar.classList.remove("show"); return; }
       var b = bounds(selected), u = unit();
       var cRect = canvas.getBoundingClientRect(), sRect = stage.getBoundingClientRect();
       var ox = cRect.left - sRect.left, oy = cRect.top - sRect.top;
@@ -647,6 +683,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     var commitTimer;
     function commitSoon() { clearTimeout(commitTimer); commitTimer = setTimeout(commit, 450); }
     function restore(s) {
+      if (editing) editor.blur();
       var o = JSON.parse(s);
       layers = o.layers;
       zoneIdx = o.zone; zoneChosen = o.chosen;
@@ -697,8 +734,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       select(l);
       commit();
       ensureFont(l.font);
-      var ta = boxEdit.querySelector("textarea");
-      if (ta && !text) { ta.focus(); ta.select(); }
+      if (!text) startEdit(l); // type straight onto the preview
     }
 
     function applyZone(i) {
@@ -735,6 +771,8 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
 
     /* ---------- selection + the edit panel ---------- */
     function select(l) {
+      if (editing && l !== editing) editor.blur();
+      closePop();
       selected = l;
       paintEdit();
       draw();
@@ -764,7 +802,8 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
         '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"><span data-v="' + key + '">' + fmt(val) + "</span></div></div>";
     }
 
-    function paintEdit() {
+    function paintEdit() { paintEditPanel(); buildTbar(); }
+    function paintEditPanel() {
       paintZones();
       var l = selected;
       if (!l) {
@@ -783,7 +822,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
         '<div class="eed-field"><label>Font</label><select data-k="font" style="font-family:\'' + esc(l.font) + '\'">' + fontOptions(l.font) + "</select></div>" +
         '<div class="eed-field"><label>Color</label>' + colorRow(l.color, "color") + "</div>" +
         '<div class="eed-field"><label>Style and alignment</label><div class="eed-two">' +
-          '<div class="eed-seg"><button type="button" data-t="bold" class="' + (l.bold ? "on" : "") + '"><b>B</b></button><button type="button" data-t="italic" class="' + (l.italic ? "on" : "") + '"><i>I</i></button></div>' +
+          '<div class="eed-seg">' + styleBtn(l, "bold", "<b>B</b>", "Bold") + styleBtn(l, "italic", "<i>I</i>", "Italic") + styleBtn(l, "underline", "<u>U</u>", "Underline") + styleBtn(l, "strike", "<s>S</s>", "Strike-through") + styleBtn(l, "upper", "aA", "All capitals") + "</div>" +
           '<div class="eed-seg">' + ["left", "center", "right"].map(function (a) {
             return '<button type="button" data-align="' + a + '" class="' + (l.align === a ? "on" : "") + '" title="Align text ' + a + '" aria-label="Align text ' + a + '">' + ALIGN_ICONS[a] + "</button>";
           }).join("") + "</div></div></div>" +
@@ -792,6 +831,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
           range("Letter spacing", "spacing", -5, 30, 0.5, l.spacing, function (v) { return v; }) +
           range("Line spacing", "lineHeight", 0.8, 2, 0.05, l.lineHeight, function (v) { return Number(v).toFixed(2); }) +
           range("Outline", "strokeW", 0, 8, 0.5, l.strokeW, function (v) { return Number(v) ? v : "off"; }) +
+          range("Transparency", "opacity", 0.1, 1, 0.05, l.opacity == null ? 1 : l.opacity, pct) +
           '<div class="eed-field" data-outline' + (l.strokeW > 0 ? "" : ' hidden') + '><label>Outline color</label>' + colorRow(l.stroke, "stroke") + "</div>" +
           '<div class="eed-field"><label>Use another font: any Google Font, by name</label><div class="eed-inline"><input type="text" data-gfont placeholder="e.g. Yellowtail"><button type="button" class="eed-btn" data-act="gfont">Load</button></div></div>' +
           '<div class="eed-field"><label>Or upload a font file (.ttf, .otf, .woff)</label><input type="file" data-ffile accept=".ttf,.otf,.woff,.woff2"></div>' +
@@ -799,45 +839,68 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     }
 
     function setColorUI(name, hex) {
-      boxEdit.querySelectorAll('[data-colors="' + name + '"] .eed-dot').forEach(function (d) { d.classList.toggle("on", d.getAttribute("data-c") === hex); });
-      var p = boxEdit.querySelector('[data-picker="' + name + '"]'); if (p) p.value = hex;
-      var h = boxEdit.querySelector('[data-hex="' + name + '"]'); if (h && document.activeElement !== h) h.value = hex;
+      [boxEdit, pop].forEach(function (box) {
+        box.querySelectorAll('[data-colors="' + name + '"] .eed-dot').forEach(function (d) { d.classList.toggle("on", d.getAttribute("data-c") === hex); });
+        var p = box.querySelector('[data-picker="' + name + '"]'); if (p) p.value = hex;
+        var h = box.querySelector('[data-hex="' + name + '"]'); if (h && document.activeElement !== h) h.value = hex;
+      });
+    }
+    function pct(v) { return Math.round(Number(v) * 100) + "%"; }
+    function styleBtn(l, k, label, title) {
+      return '<button type="button" data-t="' + k + '" class="' + (l[k] ? "on" : "") + '" title="' + title + '" aria-label="' + title + '" aria-pressed="' + !!l[k] + '">' + label + "</button>";
     }
 
     function setProp(k, v) {
       var l = selected;
       if (!l) return;
-      if (k === "size" || k === "spacing" || k === "lineHeight" || k === "strokeW") l[k] = Number(v);
+      if (k === "size" || k === "spacing" || k === "lineHeight" || k === "strokeW" || k === "opacity") l[k] = Number(v);
       else l[k] = v;
-      if (k === "font") { lastFont = v; ensureFont(v); boxEdit.querySelector('select[data-k="font"]').style.fontFamily = "'" + v + "'"; }
+      if (k === "font") {
+        lastFont = v; ensureFont(v);
+        [boxEdit.querySelector('select[data-k="font"]'), tbar.querySelector('select[data-tb="font"]')].forEach(function (f) {
+          if (f) { f.value = v; f.style.fontFamily = "'" + v + "'"; }
+        });
+      }
       if (k === "color") lastColor = v;
-      if (k === "strokeW") { var o = boxEdit.querySelector("[data-outline]"); if (o) o.hidden = !(l.strokeW > 0); }
+      if (k === "strokeW") [boxEdit, pop].forEach(function (box) { var o = box.querySelector("[data-outline]"); if (o) o.hidden = !(l.strokeW > 0); });
+      if (k === "text" && editing === l && editor.value !== v) editor.value = v;
       draw(); commitSoon();
     }
 
-    boxEdit.addEventListener("input", function (e) {
+    function onEditInput(e) {
       var t = e.target, k = t.getAttribute("data-k");
       if (k) {
         setProp(k, t.value);
-        var v = boxEdit.querySelector('[data-v="' + k + '"]');
-        if (v) v.textContent = k === "lineHeight" ? Number(t.value).toFixed(2) : k === "strokeW" && !Number(t.value) ? "off" : t.value;
+        var txt = k === "lineHeight" ? Number(t.value).toFixed(2) : k === "strokeW" && !Number(t.value) ? "off" : k === "opacity" ? pct(t.value) : t.value;
+        [boxEdit, pop].forEach(function (box) { // keep the panel and the popover in step
+          var v = box.querySelector('[data-v="' + k + '"]'); if (v) v.textContent = txt;
+          var o = box.querySelector('input[data-k="' + k + '"]'); if (o && o !== t) o.value = t.value;
+        });
         return;
       }
       var pk = t.getAttribute("data-picker");
       if (pk) { var hx = t.value.toUpperCase(); setProp(pk, hx); setColorUI(pk, hx); return; }
       var hk = t.getAttribute("data-hex");
       if (hk) { var ok = cleanHex(t.value); if (ok) { setProp(hk, ok); setColorUI(hk, ok); } }
-    });
+    }
+    boxEdit.addEventListener("input", onEditInput);
+    pop.addEventListener("input", onEditInput);
     boxEdit.addEventListener("change", function (e) {
       var t = e.target;
       if (t.hasAttribute("data-ffile")) loadFontFile(t.files[0]);
     });
-    boxEdit.addEventListener("click", function (e) {
+    function toggleText(p) {
+      var l = selected;
+      if (!l || l.type !== "text") return;
+      l[p] = !l[p];
+      paintEditPanel(); draw(); commit();
+    }
+    function onEditClick(e) {
       var t = e.target.closest("button");
       if (!t || !selected) return;
       var l = selected;
       if (t.hasAttribute("data-c")) { var c = t.getAttribute("data-c"), name = t.parentNode.getAttribute("data-colors"); setProp(name, c); setColorUI(name, c); return; }
-      if (t.hasAttribute("data-t")) { var p = t.getAttribute("data-t"); l[p] = !l[p]; t.classList.toggle("on", l[p]); draw(); commit(); return; }
+      if (t.hasAttribute("data-t")) { toggleText(t.getAttribute("data-t")); return; }
       if (t.hasAttribute("data-align")) {
         l.align = t.getAttribute("data-align");
         t.parentNode.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b === t); });
@@ -847,6 +910,158 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       if (a === "knock") { l.knock = !l.knock; paintEdit(); draw(); commit(); }
       if (a === "flip") { l.flip = !l.flip; draw(); commit(); }
       if (a === "gfont") loadGoogleFont(boxEdit.querySelector("[data-gfont]").value);
+    }
+    boxEdit.addEventListener("click", onEditClick);
+    pop.addEventListener("click", onEditClick);
+
+    /* ---------- the toolbar above the preview ---------- */
+    var I_SPACE = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4v12M17.5 4v12M6.5 14.5l3.5-9 3.5 9M7.8 11.3h4.4"/></svg>';
+    var I_FADE = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg>';
+    var I_EDIT = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5l3 3L7 16H4v-3z"/></svg>';
+    function tb(k, label, title, on) {
+      return '<button type="button" data-tb="' + k + '" title="' + title + '" aria-label="' + title + '"' + (on != null ? ' aria-pressed="' + !!on + '" class="' + (on ? "on" : "") + '"' : "") + ">" + label + "</button>";
+    }
+    var SEP = '<span class="eed-tb-sep"></span>';
+    function buildTbar() {
+      var l = selected;
+      closePop();
+      if (!l) { tbar.innerHTML = '<span class="eed-tb-hint">' + (layers.length ? "Tap your words or logo to edit them here." : "Add a logo or words, then style them here.") + "</span>"; return; }
+      if (l.type === "img") {
+        tbar.innerHTML = tb("knock", (l.knock ? "✓ " : "") + "Remove white background", "Make a white background see-through", l.knock) +
+          tb("flip", "↔ Flip", "Flip the picture") + SEP + tb("pop:opacity", I_FADE, "Transparency");
+        return;
+      }
+      tbar.innerHTML =
+        '<select data-tb="font" title="Font" aria-label="Font" style="font-family:\'' + esc(l.font) + '\'">' + fontOptions(l.font) + "</select>" +
+        '<div class="eed-tb-size">' + tb("size-", "−", "Smaller") + '<input type="number" data-tb="size" min="6" max="300" aria-label="Font size">' + tb("size+", "+", "Bigger") + "</div>" +
+        '<button type="button" data-tb="pop:color" class="eed-tb-color" title="Text color" aria-label="Text color"><b>A</b><i></i></button>' + SEP +
+        tb("bold", "<b>B</b>", "Bold (Ctrl+B)", l.bold) + tb("italic", '<i style="font-family:Georgia,serif">I</i>', "Italic (Ctrl+I)", l.italic) +
+        tb("underline", "<u>U</u>", "Underline (Ctrl+U)", l.underline) + tb("strike", "<s>S</s>", "Strike-through", l.strike) +
+        tb("upper", "aA", "All capitals", l.upper) + SEP +
+        tb("align", ALIGN_ICONS[l.align], "Alignment") + tb("pop:spacing", I_SPACE, "Spacing") +
+        tb("pop:outline", "Outline", "Outline around the letters", l.strokeW > 0) + tb("pop:opacity", I_FADE, "Transparency") + SEP +
+        tb("edit", I_EDIT + " Edit", "Type on the preview");
+      syncTbar();
+    }
+    // keep the toolbar showing the selected thing's current settings
+    function syncTbar() {
+      var l = selected;
+      if (!l || l.type !== "text") return;
+      var si = tbar.querySelector('input[data-tb="size"]');
+      if (si && document.activeElement !== si) si.value = Math.round(l.size);
+      var ci = tbar.querySelector(".eed-tb-color i"); if (ci) ci.style.background = l.color;
+      ["bold", "italic", "underline", "strike", "upper"].forEach(function (k) {
+        var b = tbar.querySelector('[data-tb="' + k + '"]');
+        if (b) { b.classList.toggle("on", !!l[k]); b.setAttribute("aria-pressed", !!l[k]); }
+      });
+      var ab = tbar.querySelector('[data-tb="align"]');
+      if (ab && ab.getAttribute("data-a") !== l.align) { ab.innerHTML = ALIGN_ICONS[l.align]; ab.setAttribute("data-a", l.align); }
+      var ob = tbar.querySelector('[data-tb="pop:outline"]'); if (ob) ob.classList.toggle("on", l.strokeW > 0);
+    }
+    tbar.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-tb]");
+      if (!b || !selected) return;
+      var l = selected, k = b.getAttribute("data-tb");
+      if (k.indexOf("pop:") === 0) { openPop(k.slice(4), b); return; }
+      if (k === "size-" || k === "size+") { setProp("size", Math.max(6, Math.min(300, Math.round(l.size) + (k === "size+" ? 1 : -1)))); syncPanelSize(); return; }
+      if (k === "align") { l.align = { left: "center", center: "right", right: "left" }[l.align] || "center"; paintEditPanel(); draw(); commit(); return; }
+      if (k === "edit") { startEdit(l); return; }
+      if (k === "knock") { l.knock = !l.knock; paintEdit(); draw(); commit(); return; }
+      if (k === "flip") { l.flip = !l.flip; draw(); commit(); return; }
+      toggleText(k);
+    });
+    tbar.addEventListener("change", function (e) {
+      var t = e.target;
+      if (t.getAttribute("data-tb") === "font") { setProp("font", t.value); commit(); }
+    });
+    tbar.addEventListener("input", function (e) {
+      var t = e.target;
+      if (t.getAttribute("data-tb") === "size" && Number(t.value) >= 6) { setProp("size", Math.min(300, Number(t.value))); syncPanelSize(); }
+    });
+    function syncPanelSize() {
+      if (!selected) return;
+      var r = boxEdit.querySelector('input[data-k="size"]'), v = boxEdit.querySelector('[data-v="size"]');
+      if (r) r.value = Math.round(selected.size);
+      if (v) v.textContent = Math.round(selected.size);
+    }
+    function openPop(kind, b) {
+      if (popKind === kind && !pop.hidden) { closePop(); return; }
+      var l = selected;
+      if (!l) return;
+      var fade = range("Transparency", "opacity", 0.1, 1, 0.05, l.opacity == null ? 1 : l.opacity, pct);
+      pop.innerHTML =
+        kind === "color" ? "<h5>Text color</h5>" + colorRow(l.color, "color") :
+        kind === "spacing" ? range("Letter spacing", "spacing", -5, 30, 0.5, l.spacing, function (v) { return v; }) +
+                             range("Line spacing", "lineHeight", 0.8, 2, 0.05, l.lineHeight, function (v) { return Number(v).toFixed(2); }) :
+        kind === "outline" ? range("Outline", "strokeW", 0, 8, 0.5, l.strokeW, function (v) { return Number(v) ? v : "off"; }) +
+                             '<div class="eed-field" data-outline' + (l.strokeW > 0 ? "" : " hidden") + "><label>Outline color</label>" + colorRow(l.stroke, "stroke") + "</div>" :
+        fade;
+      popKind = kind;
+      pop.hidden = false;
+      var sr = stage.getBoundingClientRect(), br = b.getBoundingClientRect(), tr = tbar.getBoundingClientRect();
+      var left = Math.max(8, Math.min(sr.width - pop.offsetWidth - 8, br.left - sr.left - 10));
+      pop.style.left = left + "px";
+      pop.style.top = (tr.bottom - sr.top + 6) + "px";
+    }
+    function closePop() { pop.hidden = true; popKind = null; }
+    document.addEventListener("pointerdown", function (e) {
+      if (!pop.hidden && !pop.contains(e.target) && !tbar.contains(e.target)) closePop();
+    });
+
+    /* ---------- typing straight onto the preview ---------- */
+    function styleEditor() {
+      var l = editing;
+      if (!l) return;
+      var u = unit(), t = textInfo(l), sw = l.strokeW / u, sp = Math.max(0, l.spacing / u);
+      var w = t.w / u + 6 + sp, h = t.h / u + 2, s = editor.style;
+      s.left = (canvas.offsetLeft + l.cx / u - w / 2) + "px";
+      s.top = (canvas.offsetTop + l.cy / u - h / 2) + "px";
+      s.width = w + "px"; s.height = h + "px";
+      s.padding = (1 + sw) + "px " + (3 + sw) + "px";
+      s.font = (l.italic ? "italic " : "") + (l.bold ? "700 " : "400 ") + (l.size / u) + "px/" + (l.size * l.lineHeight / u) + "px \"" + l.font + "\", Georgia, serif";
+      s.letterSpacing = (l.spacing / u) + "px";
+      s.color = l.color; s.textAlign = l.align;
+      s.textTransform = l.upper ? "uppercase" : "none";
+      s.textDecoration = [l.underline ? "underline" : "", l.strike ? "line-through" : ""].join(" ").trim() || "none";
+      s.opacity = l.opacity == null ? 1 : l.opacity;
+      s.webkitTextStroke = l.strokeW > 0 ? (sw * 2) + "px " + l.stroke : "";
+      s.paintOrder = "stroke fill";
+      s.transform = "rotate(" + l.rot + "rad)";
+    }
+    function startEdit(l) {
+      if (!l || l.type !== "text" || v3d) return;
+      closePop();
+      if (selected !== l) { selected = l; paintEdit(); }
+      editing = l;
+      editor.value = l.text;
+      editor.hidden = false;
+      draw();
+      editor.focus();
+      editor.select();
+    }
+    function finishEdit() {
+      if (!editing) return;
+      var l = editing;
+      editing = null;
+      editor.hidden = true;
+      if (!String(l.text).trim()) { // typed nothing: take the empty box away
+        layers.splice(layers.indexOf(l), 1);
+        if (selected === l) selected = null;
+        paintEdit();
+      } else paintEditPanel();
+      draw(); commit();
+    }
+    editor.addEventListener("input", function () {
+      if (!editing) return;
+      editing.text = editor.value;
+      var pt = boxEdit.querySelector('textarea[data-k="text"]'); if (pt) pt.value = editor.value;
+      draw(); commitSoon();
+    });
+    editor.addEventListener("blur", finishEdit);
+    editor.addEventListener("keydown", function (e) {
+      var mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); editor.blur(); } // stop typing, keep it selected
+      else if (mod && (k === "b" || k === "i" || k === "u")) { e.preventDefault(); toggleText({ b: "bold", i: "italic", u: "underline" }[k]); }
     });
 
     /* ---------- fonts ---------- */
@@ -952,6 +1167,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
 
     var drag = null;
     canvas.addEventListener("pointerdown", function (e) {
+      if (editing) editor.blur();
       var p = pos(e), h = hitHandle(p);
       if (h) {
         var l = selected;
@@ -959,9 +1175,9 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
           ? { kind: "rot", l: l, a0: Math.atan2(p.y - l.cy, p.x - l.cx), rot0: l.rot }
           : { kind: "scale", l: l, d0: Math.hypot(p.x - l.cx, p.y - l.cy) || 1, snap: JSON.parse(JSON.stringify(l)) };
       } else {
-        var hit = hitLayer(p);
+        var hit = hitLayer(p), was = !!hit && hit === selected;
         if (hit !== selected) select(hit);
-        if (hit) drag = { kind: "move", l: hit, dx: p.x - hit.cx, dy: p.y - hit.cy, moved: false };
+        if (hit) drag = { kind: "move", l: hit, dx: p.x - hit.cx, dy: p.y - hit.cy, moved: false, was: was, p0: p };
       }
       if (drag) {
         try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
@@ -978,6 +1194,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       }
       var l = drag.l;
       if (drag.kind === "move") {
+        if (!drag.moved && Math.hypot(p.x - drag.p0.x, p.y - drag.p0.y) < 3 * unit()) return; // a tap, not a drag
         var nx = p.x - drag.dx, ny = p.y - drag.dy, z = zoneBox(zone()), snap = 6 * unit();
         guides.v = Math.abs(nx - (z.x + z.w / 2)) < snap;
         guides.h = Math.abs(ny - (z.y + z.h / 2)) < snap;
@@ -1000,6 +1217,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     function endDrag() {
       if (!drag) return;
       var changed = drag.kind !== "move" || drag.moved;
+      var tapAgain = drag.kind === "move" && !drag.moved && drag.was && drag.l.type === "text" ? drag.l : null;
       drag = null;
       guides.v = guides.h = false;
       if (selected && selected.type === "text") {
@@ -1009,6 +1227,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       }
       draw();
       if (changed) commit();
+      if (tapAgain) startEdit(tapAgain);
     }
     canvas.addEventListener("pointerup", endDrag);
     canvas.addEventListener("pointercancel", endDrag);
@@ -1027,6 +1246,9 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); (e.shiftKey ? redoBtn : undoBtn).click(); return; }
       if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redoBtn.click(); return; }
       if (!selected) return;
+      var key = e.key.toLowerCase();
+      if (mod && selected.type === "text" && (key === "b" || key === "i" || key === "u")) { e.preventDefault(); toggleText({ b: "bold", i: "italic", u: "underline" }[key]); return; }
+      if (e.key === "Enter" && selected.type === "text") { e.preventDefault(); startEdit(selected); return; }
       if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeSelected(); }
       else if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicate(); }
       else if (e.key === "Escape") { select(null); }
@@ -1073,6 +1295,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       Array.prototype.forEach.call(sidesEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-side") === side); });
     }
     function setSide(sd, instant) {
+      if (editing) editor.blur();
       if (sd === side || (sd === "back" && !item().back)) return;
       if (v3d) v3d.view(sd);
       var go = function () {
@@ -1228,6 +1451,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     return {
       setShape: function (name) {
         if (!SHAPES[name] || name === shapeName) return;
+        if (editing) editor.blur();
         if (v3d || v3dBox) close3d();
         if (side === "back" && !SHAPES[name].back) swapSides(); // that item has no back: show the front
         shapeName = name;
@@ -1276,7 +1500,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       addText: addText,
       hasContent: function () { return allLayers().length > 0; },
       getText: function () {
-        return allLayers().filter(function (l) { return l.type === "text"; }).map(function (l) { return l.text.replace(/\n/g, " "); }).join(" / ");
+        return allLayers().filter(function (l) { return l.type === "text"; }).map(function (l) { return (l.upper ? l.text.toUpperCase() : l.text).replace(/\n/g, " "); }).join(" / ");
       },
       getFiles: function () {
         var seen = [];
@@ -1302,6 +1526,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       },
       onChange: function (fn) { root._onchange = fn; },
       clear: function () {
+        if (editing) editor.blur();
         layers = []; selected = null; zoneIdx = 0; zoneChosen = false;
         other = { layers: [], zoneIdx: 0, zoneChosen: false };
         if (side === "back") { side = "front"; paintSides(); paintZones(); }
