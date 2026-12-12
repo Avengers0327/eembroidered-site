@@ -1,11 +1,11 @@
 /* ==========================================================
-   THE SHOP â€” one file controls the whole online store.
+   THE SHOP — one file controls the whole online store.
 
-   â€¢ To OPEN the order page to the public: change  open: false
+   • To OPEN the order page to the public: change  open: false
      to  open: true  below, then push. That's the only switch:
      customers no longer need to sign in, and an "Order Online"
      link appears in the menu at the top of every page.
-   â€¢ To change a price or add a product: edit the list below.
+   • To change a price or add a product: edit the list below.
      "from" is the starting price shown to customers. The final
      price is always confirmed by staff before work starts.
    ========================================================== */
@@ -18,22 +18,41 @@ export default {
   // Shown on the confirmation screen and the order page.
   payNote: "No payment now. We'll call or text to confirm your price, and you pay in store at pickup.",
 
-  // The colours shown as dots on the shop's main page. The product page
-  // still offers the full list above.
-  frontColors: ["White", "Black", "Red", "Navy", "Forest", "Gray"],
+  // The colours shown as dots on the shop's main page (names must match
+  // the list below). The product page and mockup tool offer every colour.
+  frontColors: ["White", "Black", "Red", "Navy", "Forest Green", "Sport Grey"],
 
   sizes: ["Youth S", "Youth M", "Youth L", "S", "M", "L", "XL", "2XL", "3XL"],
 
+  // Gildan's own colour names. Hex values are converted from the Pantone
+  // match Gildan publishes for each colour (Gildan 5000 / 18500 spec sheets).
+  // Screens vary, so check a real swatch card before promising an exact match.
   colors: [
-    { name: "White",  hex: "#FFFFFF" },
-    { name: "Black",  hex: "#1E1E1E" },
-    { name: "Navy",   hex: "#1C2B3A" },
-    { name: "Gray",   hex: "#9A9DA1" },
-    { name: "Red",    hex: "#B3261E" },
-    { name: "Royal",  hex: "#2452A6" },
-    { name: "Forest", hex: "#233D2E" },
-    { name: "Pink",   hex: "#F2A7BB" },
-    { name: "Tan",    hex: "#D8C3A0" }
+    { name: "White",          hex: "#FFFFFF" },
+    { name: "Black",          hex: "#25282A" },  // PMS 426C
+    { name: "Sport Grey",     hex: "#97999B" },  // PMS Cool Gray 7C
+    { name: "Ash",            hex: "#C8C9C7" },  // PMS Cool Gray 3C
+    { name: "Dark Heather",   hex: "#425563" },  // PMS 7545C
+    { name: "Charcoal",       hex: "#63666A" },  // PMS Cool Gray 10C
+    { name: "Navy",           hex: "#1F2A44" },  // PMS 533C
+    { name: "Royal",          hex: "#1D4F91" },  // PMS 7686C
+    { name: "Carolina Blue",  hex: "#7BA4DB" },  // PMS 659C
+    { name: "Light Blue",     hex: "#9BCBEB" },  // PMS 543C
+    { name: "Red",            hex: "#D50032" },  // PMS 199C
+    { name: "Cardinal Red",   hex: "#8A1538" },  // PMS 1955C
+    { name: "Maroon",         hex: "#5D2A42" },  // PMS 7644C
+    { name: "Orange",         hex: "#E8703F" },  // PMS 2026C (approx.)
+    { name: "Gold",           hex: "#FFB81C" },  // PMS 1235C
+    { name: "Daisy",          hex: "#FED141" },  // PMS 122C
+    { name: "Irish Green",    hex: "#00A651" },  // PMS 2252C (approx.)
+    { name: "Forest Green",   hex: "#213D30" },  // PMS 5535C
+    { name: "Military Green", hex: "#737B4C" },  // PMS 5615C
+    { name: "Purple",         hex: "#4E2E83" },  // PMS 2112C (approx.)
+    { name: "Light Pink",     hex: "#EBBDD0" },  // PMS 684C
+    { name: "Azalea",         hex: "#E88DB5" },  // PMS 2045C (approx.)
+    { name: "Heliconia",      hex: "#E31C79" },  // PMS 213C
+    { name: "Sand",           hex: "#C5B9AC" },  // PMS 7528C
+    { name: "Natural",        hex: "#EEE5CF" }   // PMS 2309C (approx.)
   ],
 
   // shape: which photo the designer shows (null = no live preview, the
@@ -44,11 +63,11 @@ export default {
       blurb: "A classic tee with your logo, name or design. Add it below and see it on the shirt before you order." },
     { id: "polo", defaultColor: "Red",    name: "Custom Polo Shirt", from: 25, shape: "polo", sized: true,
       blurb: "A collared polo for work, teams and events, with your logo on the chest." },
-    { id: "hoodie", defaultColor: "Forest",  name: "Custom Hoodie", from: 25, shape: "hoodie", sized: true,
+    { id: "hoodie", defaultColor: "Forest Green",  name: "Custom Hoodie", from: 25, shape: "hoodie", sized: true,
       blurb: "A pullover hoodie with your logo, name or design on the front." },
     { id: "hat", defaultColor: "Black",     name: "Custom Hat", from: 25, shape: "hat", sized: false,
       blurb: "A baseball cap with your logo or words on the front." },
-    { id: "tote", defaultColor: "Gray",    name: "Custom Tote Bag", from: 25, shape: "tote", sized: false,
+    { id: "tote", defaultColor: "Sport Grey",    name: "Custom Tote Bag", from: 25, shape: "tote", sized: false,
       blurb: "A tote bag with your logo, monogram or design." },
     { id: "towel", defaultColor: "White",   name: "Custom Towel or Blanket", from: 25, shape: "towel", sized: false,
       blurb: "A towel or blanket with a name, monogram or design." },

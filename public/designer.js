@@ -1,31 +1,167 @@
 /* ==========================================================
-   EEDesigner — the drag-and-drop product designer.
-   Used by the customer order page and the staff mockup page.
+   EEDesigner: the Canva-style design editor.
+   Used by the customer shop (order.html) and the staff mockup
+   tool (mockup.html), so both work exactly the same way.
 
-   var d = EEDesigner.create(containerElement, { shape: "tshirt", color: "#FFFFFF" });
-   d.setShape("hoodie"); d.setColor("#1C2B3A");
-   d.hasContent(); d.getText(); d.getFiles(); d.getPlacement();
-   d.exportBlob().then(function (pngBlob) { ... });
+   var d = EEDesigner.create(previewEl, { shape: "tshirt", color: "#FFFFFF", panelParent: controlsEl });
+   d.setShape("hoodie"); d.setColor("#1F2A44");
+   d.hasContent(); d.getText(); d.getFiles(); d.getPlacement(); d.getSizeInches();
+   d.exportBlob()                 -> PNG mockup (for orders)
+   d.exportMockup("image/jpeg")   -> mockup picture
+   d.exportArt(dpi)               -> { canvas, widthIn, heightIn } design only, see-through
    ========================================================== */
 (function () {
   "use strict";
 
-  var W = 600, H = 680;
+  var W = 600, H = 680, SCALE = 2;
+  var SEL = "#7D2AE8", GUIDE = "#FF3BD4", WARN = "#D93025";
 
-  // Real photos of blank white items (transparent background). The designer
-  // tints the photo to the chosen colour and blends the design into the fabric.
-  // area = the dotted box where the design goes, as fractions of the photo.
+  /* ---------- the products ----------
+     Photos of blank white items. widthIn = how many inches the whole photo
+     spans (used for real-world sizes and embroidery files). zones = where
+     designs normally go, as fractions of the photo. */
   var SHAPES = {
-    tshirt: { src: "/mockups/tshirt.webp", area: { x: 0.30, y: 0.24, w: 0.40, h: 0.52 }, apparel: true },
-    polo:   { src: "/mockups/polo.webp",   area: { x: 0.30, y: 0.34, w: 0.40, h: 0.46 }, apparel: true },
-    hoodie: { src: "/mockups/hoodie.webp", area: { x: 0.30, y: 0.30, w: 0.40, h: 0.32 }, apparel: true },
-    hat:    { src: "/mockups/hat.webp",    area: { x: 0.30, y: 0.22, w: 0.40, h: 0.32 } },
-    tote:   { src: "/mockups/tote.webp",   area: { x: 0.22, y: 0.42, w: 0.56, h: 0.44 } },
-    towel:  { src: "/mockups/towel.webp",  area: { x: 0.20, y: 0.12, w: 0.60, h: 0.42 } }
+    tshirt: { src: "/mockups/tshirt.webp", widthIn: 36, zones: [
+      { label: "Left chest",   x: 0.575, y: 0.215, w: 0.115, h: 0.10, fill: 0.85 },
+      { label: "Center chest", x: 0.35,  y: 0.21,  w: 0.30, h: 0.20, fill: 0.9 },
+      { label: "Full front",   x: 0.31,  y: 0.21,  w: 0.38, h: 0.48, fill: 0.9 } ] },
+    polo: { src: "/mockups/polo.webp", widthIn: 36, zones: [
+      { label: "Left chest",  x: 0.58, y: 0.25, w: 0.115, h: 0.10, fill: 0.85 },
+      { label: "Right chest", x: 0.305, y: 0.25, w: 0.115, h: 0.10, fill: 0.85 } ] },
+    hoodie: { src: "/mockups/hoodie.webp", widthIn: 33, zones: [
+      { label: "Left chest",   x: 0.58, y: 0.22, w: 0.125, h: 0.11, fill: 0.85 },
+      { label: "Center chest", x: 0.32,  y: 0.22, w: 0.36, h: 0.36, fill: 0.9 } ] },
+    hat: { src: "/mockups/hat.webp", widthIn: 9.5, zones: [
+      { label: "Front", x: 0.30, y: 0.20, w: 0.40, h: 0.26, fill: 0.9 } ] },
+    tote: { src: "/mockups/tote.webp", widthIn: 16.5, zones: [
+      { label: "Center", x: 0.22, y: 0.42, w: 0.56, h: 0.44, fill: 0.9 } ] },
+    towel: { src: "/mockups/towel.webp", widthIn: 30, zones: [
+      { label: "Above the border", x: 0.30, y: 0.50, w: 0.40, h: 0.18, fill: 0.9 },
+      { label: "Center",           x: 0.30, y: 0.25, w: 0.40, h: 0.30, fill: 0.9 } ] }
   };
-  var SCALE = 1.5; // canvas pixels per design unit, for a sharp picture
-  var photos = {};  // src -> { img, ready, waiting: [fn] }
 
+  /* ---------- fonts: a short list that stitches well ---------- */
+  var FONTS = [
+    { name: "Montserrat", group: "Clean", axes: "ital,wght@0,400;0,700;1,400;1,700" },
+    { name: "Oswald", group: "Clean", axes: "wght@400;700" },
+    { name: "Bebas Neue", group: "Clean" },
+    { name: "Anton", group: "Clean" },
+    { name: "Russo One", group: "Clean" },
+    { name: "Playfair Display", group: "Classic", axes: "ital,wght@0,400;0,700;1,400;1,700" },
+    { name: "Roboto Slab", group: "Classic", axes: "wght@400;700" },
+    { name: "Cinzel", group: "Classic", axes: "wght@400;700" },
+    { name: "Alfa Slab One", group: "Classic" },
+    { name: "Dancing Script", group: "Script", axes: "wght@400;700" },
+    { name: "Great Vibes", group: "Script" },
+    { name: "Pacifico", group: "Script" },
+    { name: "Satisfy", group: "Script" },
+    { name: "Kaushan Script", group: "Script" },
+    { name: "Lobster", group: "Script" },
+    { name: "Graduate", group: "Sporty" },
+    { name: "Bangers", group: "Sporty" },
+    { name: "Black Ops One", group: "Sporty" },
+    { name: "Permanent Marker", group: "Sporty" }
+  ];
+  var customFonts = [];
+
+  // A few common thread colours for one-tap picking.
+  var THREADS = ["#FFFFFF", "#25282A", "#1F2A44", "#D50032", "#FFB81C", "#1D4F91", "#213D30", "#97999B", "#C5A572", "#E31C79"];
+
+  /* ---------- styles ---------- */
+  var CSS =
+    ".eed-stage{position:relative;background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(28,43,58,.08);padding:10px;user-select:none;-webkit-user-select:none}" +
+    ".eed-stage canvas{width:100%;height:auto;display:block;border-radius:12px;touch-action:pan-y}" +
+    ".eed-stage.drop{outline:4px dashed #C1613D;outline-offset:-4px}" +
+    ".eed-top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 4px 8px}" +
+    ".eed-top .eed-mini{font-family:'Inter',sans-serif;font-size:.9rem;font-weight:600;border:1.5px solid #D9CFBD;background:#fff;color:#1C2B3A;border-radius:999px;padding:6px 14px;cursor:pointer}" +
+    ".eed-top .eed-mini:disabled{opacity:.35;cursor:default}" +
+    ".eed-size{font-size:.88rem;color:#57534A;font-family:'Inter',sans-serif}" +
+    ".eed-tip{text-align:center;color:#57534A;font-size:.95rem;margin:10px 4px 4px;font-family:'Inter',sans-serif}" +
+    ".eed-tip.warn{color:" + WARN + ";font-weight:600}" +
+    ".eed-float{position:absolute;display:none;gap:2px;background:#1C2B3A;border-radius:12px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:5;transform:translateX(-50%);white-space:nowrap}" +
+    ".eed-float.show{display:flex}" +
+    ".eed-float button{background:none;border:none;color:#fff;font-size:1rem;padding:8px 10px;border-radius:8px;cursor:pointer;font-family:'Inter',sans-serif;line-height:1}" +
+    ".eed-float button:hover{background:rgba(255,255,255,.15)}" +
+    ".eed-float .sz{color:#C9C2B2;font-size:.82rem;padding:8px 8px 8px 4px;align-self:center}" +
+    ".eed-panel{display:flex;flex-direction:column;gap:14px;font-family:'Inter',sans-serif}" +
+    ".eed-box{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(28,43,58,.08);padding:18px}" +
+    ".eed-box h4{font-family:'Inter',sans-serif;font-size:1.02rem;margin:0 0 12px;color:#1C2B3A}" +
+    ".eed-btn{font-family:'Inter',sans-serif;font-size:1rem;font-weight:700;border-radius:12px;border:2px solid #1C2B3A;background:#fff;color:#1C2B3A;padding:12px;cursor:pointer;min-height:50px;line-height:1.2}" +
+    ".eed-btn:hover{background:#F1E9DA}" +
+    ".eed-btn.primary{background:#C1613D;border-color:#C1613D;color:#fff}" +
+    ".eed-btn.primary:hover{background:#A64F31}" +
+    ".eed-btn.on{background:#1C2B3A;color:#fff}" +
+    ".eed-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}" +
+    ".eed-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}" +
+    ".eed-sub{color:#7A7365;font-size:.9rem;margin:10px 0 0}" +
+    ".eed-msg{color:" + WARN + ";font-weight:600;min-height:1.2em;margin-top:8px;font-size:.92rem}" +
+    ".eed-field{margin-bottom:14px}" +
+    ".eed-field:last-child{margin-bottom:0}" +
+    ".eed-field>label{display:block;font-weight:600;font-size:.9rem;color:#1C2B3A;margin-bottom:6px}" +
+    ".eed-field textarea,.eed-field select,.eed-field input[type=text]{width:100%;font-family:'Inter',sans-serif;font-size:1rem;padding:10px 12px;border:2px solid #D9CFBD;border-radius:10px;background:#fff;color:#2A2620}" +
+    ".eed-field textarea{min-height:64px;resize:vertical}" +
+    ".eed-field select{font-size:1.05rem}" +
+    ".eed-seg{display:flex;border:2px solid #D9CFBD;border-radius:10px;overflow:hidden}" +
+    ".eed-seg button{flex:1;background:#fff;border:none;padding:10px 6px;font-size:1rem;cursor:pointer;color:#1C2B3A;font-family:Georgia,serif}" +
+    ".eed-seg button+button{border-left:2px solid #D9CFBD}" +
+    ".eed-seg button.on{background:#1C2B3A;color:#fff}" +
+    ".eed-range{display:flex;align-items:center;gap:10px}" +
+    ".eed-range input{flex:1;accent-color:#C1613D}" +
+    ".eed-range span{min-width:44px;text-align:right;font-size:.88rem;color:#57534A}" +
+    ".eed-colors{display:flex;flex-wrap:wrap;gap:8px;align-items:center}" +
+    ".eed-dot{width:32px;height:32px;border-radius:50%;border:2px solid #D9CFBD;cursor:pointer;padding:0}" +
+    ".eed-dot.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #C1613D}" +
+    ".eed-pick{position:relative;width:32px;height:32px;border-radius:50%;overflow:hidden;border:2px dashed #B5AC9B;cursor:pointer}" +
+    ".eed-pick input{position:absolute;inset:-8px;width:56px;height:56px;border:none;padding:0;cursor:pointer}" +
+    ".eed-hex{width:92px!important;font-family:monospace!important;font-size:.92rem!important;padding:6px 8px!important}" +
+    ".eed-adv{margin-top:6px;border-top:1px solid rgba(42,38,32,.12);padding-top:10px}" +
+    ".eed-adv summary{cursor:pointer;font-weight:600;color:#57534A;font-size:.9rem}" +
+    ".eed-adv .eed-field{margin-top:12px}" +
+    ".eed-inline{display:flex;gap:8px}" +
+    ".eed-inline input{flex:1}" +
+    ".eed-hint{color:#57534A;font-size:.95rem;margin:0}";
+
+  function injectCss() {
+    if (document.getElementById("eed-css")) return;
+    var s = document.createElement("style");
+    s.id = "eed-css";
+    s.textContent = CSS;
+    document.head.appendChild(s);
+    // the font library
+    var fam = FONTS.map(function (f) { return "family=" + f.name.replace(/ /g, "+") + (f.axes ? ":" + f.axes : ""); }).join("&");
+    var link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "https://fonts.googleapis.com/css2?" + fam + "&display=swap";
+    document.head.appendChild(link);
+  }
+
+  /* ---------- small helpers ---------- */
+  function isDark(hex) {
+    var n = parseInt(String(hex).replace("#", ""), 16);
+    return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 130;
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function cleanHex(v) {
+    v = String(v || "").trim();
+    if (!/^#/.test(v)) v = "#" + v;
+    if (/^#[0-9a-f]{3}$/i.test(v)) v = "#" + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+    return /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : null;
+  }
+  function layerCanvas() {
+    var c = document.createElement("canvas");
+    c.width = W * SCALE; c.height = H * SCALE;
+    var x = c.getContext("2d");
+    x.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    return { c: c, x: x };
+  }
+
+  var photos = {};
   function loadPhoto(src, done) {
     var p = photos[src];
     if (!p) {
@@ -36,209 +172,138 @@
     if (p.ready) done(); else p.waiting.push(done);
   }
 
-  function layerCanvas() {
-    var c = document.createElement("canvas");
-    c.width = W * SCALE; c.height = H * SCALE;
-    var x = c.getContext("2d");
-    x.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    return { c: c, x: x };
-  }
+  var nextId = 1;
 
-  var PLACEMENTS = [
-    { id: "left", label: "Left chest", cx: 0.76, cy: 0.12, size: 0.30 },
-    { id: "center", label: "Center chest", cx: 0.5, cy: 0.24, size: 0.55 },
-    { id: "big", label: "Big on front", cx: 0.5, cy: 0.45, size: 0.92 }
-  ];
-
-  var FONTS = [
-    { label: "Classic", css: "'Fraunces', Georgia, serif", weight: 700 },
-    { label: "Plain", css: "'Inter', Arial, sans-serif", weight: 700 },
-    { label: "Script", css: "'Dancing Script', 'Brush Script MT', cursive", weight: 700 }
-  ];
-
-  var INKS = ["#FFFFFF", "#1E1E1E", "#1C2B3A", "#B3261E", "#C99A44", "#2452A6", "#233D2E", "#F2A7BB"];
-
-  var CSS =
-    "@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap');" +
-    ".eed{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}" +
-    "@media(max-width:820px){.eed{grid-template-columns:1fr}}" +
-    ".eed-stage{background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(28,43,58,.08);padding:10px;position:relative}" +
-    ".eed-stage canvas{width:100%;height:auto;display:block;border-radius:12px;cursor:grab}" +
-    ".eed-stage.drop{outline:4px dashed #C1613D;outline-offset:-4px}" +
-    ".eed-tip{text-align:center;color:#57534A;font-size:1rem;margin:10px 4px 4px}" +
-    ".eed-panel{display:flex;flex-direction:column;gap:14px}" +
-    ".eed-box{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(28,43,58,.08);padding:18px}" +
-    ".eed-box h4{font-family:'Inter',sans-serif;font-size:1.05rem;margin:0 0 12px;color:#1C2B3A}" +
-    ".eed-btn{font-family:'Inter',sans-serif;font-size:1.1rem;font-weight:700;border-radius:14px;border:2px solid #1C2B3A;background:#fff;color:#1C2B3A;padding:16px 14px;cursor:pointer;min-height:58px;line-height:1.2}" +
-    ".eed-btn:hover{background:#F1E9DA}" +
-    ".eed-btn.primary{background:#C1613D;border-color:#C1613D;color:#fff;width:100%;font-size:1.2rem;padding:20px 14px}" +
-    ".eed-btn.primary:hover{background:#A64F31}" +
-    ".eed-btn.on{background:#1C2B3A;color:#fff}" +
-    ".eed-btn.danger{border-color:#B03A2E;color:#B03A2E}" +
-    ".eed-btn:disabled{opacity:.4;cursor:default}" +
-    ".eed-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}" +
-    ".eed-text{display:flex;gap:10px;margin-bottom:12px}" +
-    ".eed-text input{flex:1;min-width:0;font-size:1.15rem;padding:14px;border:2px solid #D9CFBD;border-radius:12px;font-family:'Inter',sans-serif}" +
-    ".eed-inks{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}" +
-    ".eed-ink{width:44px;height:44px;border-radius:50%;border:3px solid #D9CFBD;cursor:pointer;padding:0}" +
-    ".eed-ink.on{border-color:#C1613D;box-shadow:0 0 0 3px rgba(193,97,61,.35)}" +
-    ".eed-msg{color:#B03A2E;font-weight:600;min-height:1.3em;margin-top:8px}" +
-    ".eed-sub{color:#7A7365;font-size:.95rem;margin:10px 0 0}";
-
-  function injectCss() {
-    if (document.getElementById("eed-css")) return;
-    var s = document.createElement("style");
-    s.id = "eed-css";
-    s.textContent = CSS;
-    document.head.appendChild(s);
-  }
-
-  function isDark(hex) {
-    var n = parseInt(hex.replace("#", ""), 16);
-    var r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-    return (0.299 * r + 0.587 * g + 0.114 * b) < 130;
-  }
-
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
-  }
-
+  /* =============================================================== */
   function create(root, opts) {
     injectCss();
     opts = opts || {};
     var shapeName = SHAPES[opts.shape] ? opts.shape : "tshirt";
     var color = opts.color || "#FFFFFF";
     var layers = [];
-    var files = [];
+    var imgs = {};                 // image layer id -> { img, file, knocked }
     var selected = null;
-    var placement = "";
-    var fontIdx = 0;
-    var ink = null; // null = pick automatically from the item colour
+    var zoneIdx = 0, zoneChosen = false;
+    var history = [], hIndex = -1;
+    var lastFont = FONTS[0].name, lastColor = null;
 
-    /* ---------- build the screen ---------- */
+    /* ---------- build the preview ---------- */
     root.innerHTML = "";
-    var wrap = el("div", "eed");
     var stage = el("div", "eed-stage");
+    var top = el("div", "eed-top");
+    var undoBtn = el("button", "eed-mini", "↶ Undo"), redoBtn = el("button", "eed-mini", "↷ Redo");
+    undoBtn.type = redoBtn.type = "button";
+    var sizeNote = el("span", "eed-size");
+    var tl = el("div"); tl.style.display = "flex"; tl.style.gap = "6px";
+    tl.appendChild(undoBtn); tl.appendChild(redoBtn);
+    top.appendChild(tl); top.appendChild(sizeNote);
     var canvas = el("canvas");
     canvas.width = W * SCALE; canvas.height = H * SCALE;
     canvas.setAttribute("aria-label", "Design preview");
     var ctx = canvas.getContext("2d");
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    var tinted = layerCanvas();   // the item, in the chosen colour
-    var tintedKey = "";
-    var art = layerCanvas();      // the design by itself
-    var worn = layerCanvas();     // the design with the fabric showing through
-    stage.appendChild(canvas);
-    stage.appendChild(el("p", "eed-tip", "Drag your design with your finger or mouse to move it."));
+    var floatBar = el("div", "eed-float");
+    floatBar.innerHTML =
+      '<button type="button" data-a="dup" title="Duplicate">⧉</button>' +
+      '<button type="button" data-a="up" title="Bring forward">⬆</button>' +
+      '<button type="button" data-a="down" title="Send backward">⬇</button>' +
+      '<button type="button" data-a="del" title="Delete">🗑</button>' +
+      '<span class="sz"></span>';
+    var tip = el("p", "eed-tip", "Tap something to select it. Drag to move, pull a corner to resize, spin the round handle to rotate.");
+    stage.appendChild(top); stage.appendChild(canvas); stage.appendChild(floatBar); stage.appendChild(tip);
 
+    var tinted = layerCanvas(), tintedKey = "";
+    var art = layerCanvas(), worn = layerCanvas();
+
+    /* ---------- build the controls ---------- */
     var panel = el("div", "eed-panel");
 
-    // 1. picture
-    var boxPic = el("div", "eed-box");
-    var pickBtn = el("button", "eed-btn primary", "📁 Add a logo or picture");
-    pickBtn.type = "button";
-    var picker = el("input");
-    picker.type = "file"; picker.accept = "image/*"; picker.hidden = true;
-    var picMsg = el("div", "eed-msg");
-    boxPic.appendChild(pickBtn); boxPic.appendChild(picker);
-    boxPic.appendChild(el("p", "eed-sub", "Or drag a picture from your computer onto the preview."));
-    boxPic.appendChild(picMsg);
+    var boxAdd = el("div", "eed-box");
+    boxAdd.innerHTML = '<h4>Add to your design</h4><div class="eed-two">' +
+      '<button type="button" class="eed-btn primary" data-add="img">📁 Logo or picture</button>' +
+      '<button type="button" class="eed-btn primary" data-add="text">T&nbsp; Words</button></div>' +
+      '<p class="eed-sub">Or drag a picture from your computer onto the preview.</p><div class="eed-msg"></div>';
+    var picker = el("input"); picker.type = "file"; picker.accept = "image/*"; picker.hidden = true;
+    boxAdd.appendChild(picker);
+    var addMsg = boxAdd.querySelector(".eed-msg");
 
-    // 2. words
-    var boxText = el("div", "eed-box");
-    boxText.appendChild(el("h4", null, "Add words (a name, a team, initials…)"));
-    var textRow = el("div", "eed-text");
-    var textIn = el("input");
-    textIn.type = "text"; textIn.maxLength = 40; textIn.placeholder = "Type here";
-    var textBtn = el("button", "eed-btn", "Add");
-    textBtn.type = "button";
-    textRow.appendChild(textIn); textRow.appendChild(textBtn);
-    boxText.appendChild(textRow);
-    var fontRow = el("div", "eed-row");
-    var fontBtns = FONTS.map(function (f, i) {
-      var b = el("button", "eed-btn" + (i === 0 ? " on" : ""), f.label);
-      b.type = "button";
-      b.style.fontFamily = f.css;
-      b.addEventListener("click", function () {
-        fontIdx = i;
-        fontBtns.forEach(function (x, j) { x.classList.toggle("on", j === i); });
-        if (selected && selected.type === "text") { selected.font = i; draw(); }
-      });
-      fontRow.appendChild(b);
-      return b;
-    });
-    boxText.appendChild(fontRow);
-    var inkRow = el("div", "eed-inks");
-    var inkBtns = INKS.map(function (c) {
-      var b = el("button", "eed-ink");
-      b.type = "button"; b.style.background = c; b.title = "Letter colour";
-      b.setAttribute("aria-label", "Letter colour " + c);
-      b.addEventListener("click", function () {
-        ink = c;
-        inkBtns.forEach(function (x) { x.classList.toggle("on", x === b); });
-        if (selected && selected.type === "text") { selected.color = c; draw(); }
-      });
-      inkRow.appendChild(b);
-      return b;
-    });
-    boxText.appendChild(inkRow);
-
-    // 3. where + size
     var boxPlace = el("div", "eed-box");
-    boxPlace.appendChild(el("h4", null, "Where should it go?"));
-    var placeRow = el("div", "eed-row");
-    var placeBtns = PLACEMENTS.map(function (p) {
-      var b = el("button", "eed-btn", p.label);
-      b.type = "button";
-      b.addEventListener("click", function () { applyPlacement(p); });
-      placeRow.appendChild(b);
-      return b;
-    });
-    boxPlace.appendChild(placeRow);
+    boxPlace.innerHTML = '<h4>Where should it go?</h4><div class="eed-row" data-zones></div>';
+    var zonesRow = boxPlace.querySelector("[data-zones]");
 
-    var boxSize = el("div", "eed-box");
-    boxSize.appendChild(el("h4", null, "Change the size"));
-    var sizeRow = el("div", "eed-row");
-    var bigger = el("button", "eed-btn", "➕ Bigger");
-    var smaller = el("button", "eed-btn", "➖ Smaller");
-    var remove = el("button", "eed-btn danger", "🗑 Remove");
-    [bigger, smaller, remove].forEach(function (b) { b.type = "button"; sizeRow.appendChild(b); });
-    boxSize.appendChild(sizeRow);
-    boxSize.appendChild(el("p", "eed-sub", "Tap a picture or words on the preview first, then use these buttons."));
+    var boxEdit = el("div", "eed-box");
 
-    panel.appendChild(boxPic); panel.appendChild(boxText);
-    panel.appendChild(boxPlace); panel.appendChild(boxSize);
-    if (opts.panelParent) {           // shop page: preview and controls live in separate columns
-      root.appendChild(stage);
-      opts.panelParent.innerHTML = "";
-      opts.panelParent.appendChild(panel);
-    } else {
-      wrap.appendChild(stage); wrap.appendChild(panel);
-      root.appendChild(wrap);
-    }
+    panel.appendChild(boxAdd); panel.appendChild(boxPlace); panel.appendChild(boxEdit);
+    root.appendChild(stage);
+    if (opts.panelParent) { opts.panelParent.innerHTML = ""; opts.panelParent.appendChild(panel); }
+    else root.appendChild(panel);
 
-    /* ---------- drawing ---------- */
+    /* ---------- geometry ---------- */
     function shape() { return SHAPES[shapeName]; }
     function photo() { var p = photos[shape().src]; return p && p.ready ? p.img : null; }
-
-    // Where the photo sits on the canvas (fitted, centred).
     function frame() {
       var img = photo(), pad = 26;
       var iw = img ? img.naturalWidth : 1, ih = img ? img.naturalHeight : 1;
       var k = Math.min((W - pad * 2) / iw, (H - pad * 2) / ih);
-      var w = iw * k, h = ih * k;
-      return { x: (W - w) / 2, y: (H - h) / 2, w: w, h: h };
+      return { x: (W - iw * k) / 2, y: (H - ih * k) / 2, w: iw * k, h: ih * k };
     }
-    // The dotted box, in canvas units.
-    function area() {
-      var f = frame(), a = shape().area;
-      return { x: f.x + a.x * f.w, y: f.y + a.y * f.h, w: a.w * f.w, h: a.h * f.h };
+    function zoneBox(z) {
+      var f = frame();
+      return { x: f.x + z.x * f.w, y: f.y + z.y * f.h, w: z.w * f.w, h: z.h * f.h };
     }
+    function zone() { return shape().zones[Math.min(zoneIdx, shape().zones.length - 1)]; }
+    function pxPerInch() { return frame().w / shape().widthIn; }
 
-    // Tint the white photo: multiply keeps every fold and shadow of the fabric.
+    function fontString(l) {
+      return (l.italic ? "italic " : "") + (l.bold ? "700 " : "400 ") + l.size + "px \"" + l.font + "\", Georgia, serif";
+    }
+    function measureLine(c, l, s) {
+      if (!l.spacing) return c.measureText(s).width;
+      var w = 0;
+      for (var i = 0; i < s.length; i++) w += c.measureText(s[i]).width + (i < s.length - 1 ? l.spacing : 0);
+      return w;
+    }
+    function textInfo(l) {
+      ctx.save();
+      ctx.font = fontString(l);
+      var lines = String(l.text).split("\n");
+      var widths = lines.map(function (s) { return measureLine(ctx, l, s); });
+      ctx.restore();
+      var lh = l.size * l.lineHeight;
+      var w = Math.max.apply(null, widths.concat([l.size * 0.3])) + l.strokeW * 2;
+      return { lines: lines, widths: widths, lh: lh, w: w, h: lh * lines.length + l.strokeW * 2 };
+    }
+    function size(l) {
+      if (l.type === "img") return { w: l.w, h: l.w / l.aspect };
+      var t = textInfo(l);
+      return { w: t.w, h: t.h };
+    }
+    // a point in the layer's own (unrotated) space -> canvas
+    function toCanvas(l, x, y) {
+      var c = Math.cos(l.rot), s = Math.sin(l.rot);
+      return { x: l.cx + x * c - y * s, y: l.cy + x * s + y * c };
+    }
+    function toLocal(l, p) {
+      var dx = p.x - l.cx, dy = p.y - l.cy, c = Math.cos(-l.rot), s = Math.sin(-l.rot);
+      return { x: dx * c - dy * s, y: dx * s + dy * c };
+    }
+    function bounds(l) {
+      var sz = size(l), pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (q) { return toCanvas(l, q[0] * sz.w / 2, q[1] * sz.h / 2); });
+      var xs = pts.map(function (p) { return p.x; }), ys = pts.map(function (p) { return p.y; });
+      return { x: Math.min.apply(null, xs), y: Math.min.apply(null, ys), x2: Math.max.apply(null, xs), y2: Math.max.apply(null, ys) };
+    }
+    function groupBounds() {
+      if (!layers.length) return null;
+      var b = layers.map(bounds);
+      return {
+        x: Math.min.apply(null, b.map(function (q) { return q.x; })), y: Math.min.apply(null, b.map(function (q) { return q.y; })),
+        x2: Math.max.apply(null, b.map(function (q) { return q.x2; })), y2: Math.max.apply(null, b.map(function (q) { return q.y2; }))
+      };
+    }
+    // canvas units per CSS pixel, so handles stay finger-sized at any width
+    function unit() { var r = canvas.getBoundingClientRect(); return r.width ? W / r.width : 1; }
+
+    /* ---------- drawing the item ---------- */
     function paintTinted() {
       var key = shapeName + color;
       if (tintedKey === key) return;
@@ -253,7 +318,7 @@
         x.globalCompositeOperation = "multiply";
         x.fillStyle = color;
         x.fillRect(0, 0, W, H);
-        if (isDark(color)) { // lift dark fabric a little so folds stay visible
+        if (isDark(color)) {
           x.globalCompositeOperation = "screen";
           x.globalAlpha = 0.10;
           x.drawImage(img, f.x, f.y, f.w, f.h);
@@ -266,44 +331,71 @@
       tintedKey = key;
     }
 
-    function drawGarment() {
-      var img = photo();
-      if (!img) {
-        ctx.fillStyle = "#7A7365"; ctx.font = "600 20px Inter, Arial, sans-serif";
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("Loading picture…", W / 2, H / 2);
-        return;
+    function imageSource(l) {
+      var rec = imgs[l.id];
+      if (!rec) return null;
+      if (!l.knock) return rec.img;
+      if (!rec.knocked) { // make white (or near-white) background see-through
+        var c = document.createElement("canvas");
+        c.width = rec.img.naturalWidth; c.height = rec.img.naturalHeight;
+        var x = c.getContext("2d");
+        x.drawImage(rec.img, 0, 0);
+        var d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+        for (var i = 0; i < p.length; i += 4) {
+          var m = Math.min(p[i], p[i + 1], p[i + 2]);
+          if (m > 238) p[i + 3] = 0;
+          else if (m > 210) p[i + 3] = Math.round(p[i + 3] * (238 - m) / 28);
+        }
+        x.putImageData(d, 0, 0);
+        rec.knocked = c;
       }
-      paintTinted();
-      ctx.save();
-      ctx.shadowColor = "rgba(28,43,58,0.28)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8 * SCALE;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(tinted.c, 0, 0);
-      ctx.restore();
+      return rec.knocked;
     }
 
-    // The design, pressed into the fabric: folds and weave show through it,
-    // it stops at the edge of the item, and it sits slightly raised like thread.
+    // draw one layer onto any context, in canvas units
+    function paintLayer(c, l) {
+      c.save();
+      c.translate(l.cx, l.cy);
+      c.rotate(l.rot);
+      if (l.type === "img") {
+        var src = imageSource(l), h = l.w / l.aspect;
+        if (src) {
+          if (l.flip) c.scale(-1, 1);
+          c.drawImage(src, -l.w / 2, -h / 2, l.w, h);
+        }
+      } else {
+        var t = textInfo(l);
+        c.font = fontString(l);
+        c.textBaseline = "middle";
+        c.textAlign = "left";
+        c.lineJoin = "round";
+        var inner = t.w - l.strokeW * 2;
+        t.lines.forEach(function (s, i) {
+          var y = -t.h / 2 + l.strokeW + t.lh * (i + 0.5);
+          var x = l.align === "left" ? -inner / 2 : l.align === "right" ? inner / 2 - t.widths[i] : -t.widths[i] / 2;
+          var draw = function (fn) {
+            if (!l.spacing) { c[fn](s, x, y); return; }
+            var cx = x;
+            for (var k = 0; k < s.length; k++) { c[fn](s[k], cx, y); cx += c.measureText(s[k]).width + l.spacing; }
+          };
+          if (l.strokeW > 0) { c.strokeStyle = l.stroke; c.lineWidth = l.strokeW * 2; draw("strokeText"); }
+          c.fillStyle = l.color;
+          draw("fillText");
+        });
+      }
+      c.restore();
+    }
+
     function drawDesign() {
       var img = photo(), f = frame();
       if (!img || !layers.length) return;
       var a = art.x, w = worn.x;
       a.clearRect(0, 0, W, H);
-      layers.forEach(function (l) {
-        if (l.type === "img") {
-          var b = box(l);
-          a.drawImage(l.img, b.x, b.y, b.w, b.h);
-        } else {
-          a.font = fontOf(l);
-          a.textAlign = "center"; a.textBaseline = "middle";
-          a.fillStyle = l.color;
-          a.fillText(l.text, l.cx, l.cy);
-        }
-      });
+      layers.forEach(function (l) { paintLayer(a, l); });
       w.globalCompositeOperation = "source-over";
       w.clearRect(0, 0, W, H);
       w.save(); w.setTransform(1, 0, 0, 1, 0, 0); w.drawImage(art.c, 0, 0); w.restore();
-      w.globalCompositeOperation = "multiply";       // fabric shading over the design
+      w.globalCompositeOperation = "multiply";       // fabric folds show through the design
       w.filter = "contrast(1.35)";
       w.drawImage(img, f.x, f.y, f.w, f.h);
       w.filter = "none";
@@ -311,7 +403,6 @@
       w.save(); w.setTransform(1, 0, 0, 1, 0, 0); w.drawImage(art.c, 0, 0); w.restore();
       w.drawImage(img, f.x, f.y, f.w, f.h);          // ...and only where the item is
       w.globalCompositeOperation = "source-over";
-
       ctx.save();
       ctx.shadowColor = "rgba(0,0,0,0.38)"; ctx.shadowBlur = 2.5 * SCALE; ctx.shadowOffsetY = 1 * SCALE;
       ctx.globalAlpha = 0.97;
@@ -320,19 +411,13 @@
       ctx.restore();
     }
 
-    function fontOf(l) {
-      var f = FONTS[l.font] || FONTS[0];
-      return f.weight + " " + l.size + "px " + f.css;
-    }
+    var guides = { v: false, h: false };
 
-    function box(l) {
-      if (l.type === "img") {
-        var h = l.w / l.aspect;
-        return { x: l.cx - l.w / 2, y: l.cy - h / 2, w: l.w, h: h };
-      }
-      ctx.font = fontOf(l);
-      var w = ctx.measureText(l.text).width;
-      return { x: l.cx - w / 2, y: l.cy - l.size * 0.6, w: w, h: l.size * 1.2 };
+    function outsideZone() {
+      var g = groupBounds();
+      if (!g || !photo()) return false;
+      var z = zoneBox(zone()), tol = 3;
+      return g.x < z.x - tol || g.y < z.y - tol || g.x2 > z.x + z.w + tol || g.y2 > z.y + z.h + tol;
     }
 
     function draw(forExport) {
@@ -341,246 +426,609 @@
       bg.addColorStop(0, "#FBF9F5"); bg.addColorStop(1, "#E4DDD0");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
-      drawGarment();
+      var img = photo();
+      if (!img) {
+        ctx.fillStyle = "#7A7365"; ctx.font = "600 20px Inter, Arial, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("Loading picture…", W / 2, H / 2);
+      } else {
+        paintTinted();
+        ctx.save();
+        ctx.shadowColor = "rgba(28,43,58,0.28)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8 * SCALE;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(tinted.c, 0, 0);
+        ctx.restore();
+      }
       drawDesign();
 
-      if (!forExport && photo()) {
-        var a = area();
+      var warn = outsideZone();
+      if (!forExport && img) {
+        var u = unit(), z = zoneBox(zone());
         ctx.save();
-        ctx.setLineDash([8, 8]);
-        ctx.strokeStyle = isDark(color) ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.3)";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(a.x, a.y, a.w, a.h);
+        ctx.setLineDash([7 * u, 6 * u]);
+        ctx.lineWidth = 1.5 * u;
+        ctx.strokeStyle = warn ? WARN : (isDark(color) ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.32)");
+        ctx.strokeRect(z.x, z.y, z.w, z.h);
         ctx.restore();
+        if (guides.v || guides.h) {
+          ctx.save();
+          ctx.strokeStyle = GUIDE; ctx.lineWidth = 1.2 * u;
+          ctx.beginPath();
+          if (guides.v) { ctx.moveTo(z.x + z.w / 2, z.y - 30); ctx.lineTo(z.x + z.w / 2, z.y + z.h + 30); }
+          if (guides.h) { ctx.moveTo(z.x - 30, z.y + z.h / 2); ctx.lineTo(z.x + z.w + 30, z.y + z.h / 2); }
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (selected) drawSelection(selected);
       }
-
-      if (!forExport && selected) {
-        var s = box(selected);
-        ctx.save();
-        ctx.setLineDash([6, 5]);
-        ctx.strokeStyle = "#C1613D"; ctx.lineWidth = 3;
-        ctx.strokeRect(s.x - 6, s.y - 6, s.w + 12, s.h + 12);
-        ctx.restore();
-      }
-      [bigger, smaller, remove].forEach(function (b) { b.disabled = !selected; });
-      placeBtns.forEach(function (b, i) { b.classList.toggle("on", placement === PLACEMENTS[i].label); });
-      boxPlace.style.display = shape().apparel ? "" : "none";
+      tip.className = "eed-tip" + (warn && !forExport ? " warn" : "");
+      tip.textContent = warn
+        ? "Part of your design is outside the dotted stitch area. Move it in or make it smaller."
+        : (layers.length ? "Tap something to select it. Drag to move, pull a corner to resize, spin the round handle to rotate." : "Add a logo or some words to get started.");
+      paintTop();
+      if (!forExport) placeFloat();
       if (root._onchange) root._onchange();
     }
 
-    function autoInk() {
-      if (ink) return ink;
-      return isDark(color) ? "#FFFFFF" : "#1C2B3A";
+    function handlePoints(l) {
+      var sz = size(l), u = unit(), pad = 4 * u;
+      var hw = sz.w / 2 + pad, hh = sz.h / 2 + pad;
+      return {
+        corners: [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(function (q) { return toCanvas(l, q[0], q[1]); }),
+        rot: toCanvas(l, 0, hh + 26 * u),
+        hw: hw, hh: hh
+      };
     }
+
+    function drawSelection(l) {
+      var hp = handlePoints(l), u = unit();
+      ctx.save();
+      ctx.strokeStyle = SEL; ctx.lineWidth = 2 * u;
+      ctx.beginPath();
+      hp.corners.forEach(function (p, i) { if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+      ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.lineWidth = 1.5 * u; ctx.strokeStyle = "#B5B5B5";
+      hp.corners.forEach(function (p) { ctx.beginPath(); ctx.arc(p.x, p.y, 6.5 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+      // rotate handle
+      ctx.beginPath(); ctx.arc(hp.rot.x, hp.rot.y, 11 * u, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff"; ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#1C2B3A"; ctx.lineWidth = 1.6 * u;
+      ctx.beginPath(); ctx.arc(hp.rot.x, hp.rot.y, 5 * u, -Math.PI * 0.2, Math.PI * 1.35); ctx.stroke();
+      ctx.restore();
+    }
+
+    function inches(px) { return (px / pxPerInch()).toFixed(1); }
+
+    function paintTop() {
+      undoBtn.disabled = hIndex <= 0;
+      redoBtn.disabled = hIndex >= history.length - 1;
+      var g = groupBounds();
+      sizeNote.textContent = g && photo() ? "Design: " + inches(g.x2 - g.x) + " × " + inches(g.y2 - g.y) + " in" : "";
+      Array.prototype.forEach.call(zonesRow.children, function (b, i) { b.classList.toggle("on", zoneChosen && i === zoneIdx); });
+    }
+
+    function placeFloat() {
+      if (!selected || drag) { floatBar.classList.remove("show"); return; }
+      var b = bounds(selected), u = unit();
+      var cRect = canvas.getBoundingClientRect(), sRect = stage.getBoundingClientRect();
+      var ox = cRect.left - sRect.left, oy = cRect.top - sRect.top;
+      var x = ox + ((b.x + b.x2) / 2) / u;
+      var yTop = oy + b.y / u - 54, yBot = oy + b.y2 / u + 46;
+      floatBar.style.left = Math.max(90, Math.min(sRect.width - 90, x)) + "px";
+      floatBar.style.top = (yTop > 6 ? yTop : yBot) + "px";
+      floatBar.querySelector(".sz").textContent = inches(b.x2 - b.x) + "″ wide";
+      floatBar.classList.add("show");
+    }
+
+    /* ---------- history (undo / redo) ---------- */
+    function snapshot() {
+      return JSON.stringify({ layers: layers, sel: selected ? selected.id : null, zone: zoneIdx, chosen: zoneChosen });
+    }
+    function commit() {
+      var s = snapshot();
+      if (history[hIndex] === s) return;
+      history = history.slice(0, hIndex + 1);
+      history.push(s);
+      if (history.length > 80) history.shift();
+      hIndex = history.length - 1;
+      paintTop();
+    }
+    var commitTimer;
+    function commitSoon() { clearTimeout(commitTimer); commitTimer = setTimeout(commit, 450); }
+    function restore(s) {
+      var o = JSON.parse(s);
+      layers = o.layers;
+      zoneIdx = o.zone; zoneChosen = o.chosen;
+      selected = layers.filter(function (l) { return l.id === o.sel; })[0] || null;
+      paintEdit(); draw();
+    }
+    undoBtn.addEventListener("click", function () { if (hIndex > 0) { hIndex--; restore(history[hIndex]); } });
+    redoBtn.addEventListener("click", function () { if (hIndex < history.length - 1) { hIndex++; restore(history[hIndex]); } });
 
     /* ---------- adding things ---------- */
-    function centerOfArea() {
-      var a = area();
-      return { x: a.x + a.w / 2, y: a.y + a.h / 2 };
-    }
+    function zoneCenter() { var z = zoneBox(zone()); return { x: z.x + z.w / 2, y: z.y + z.h / 2, z: z }; }
 
     function addImage(file) {
-      picMsg.textContent = "";
+      addMsg.textContent = "";
       if (!file) return;
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () {
-        var a = area(), c = centerOfArea();
-        var aspect = img.naturalWidth / img.naturalHeight;
-        var w = Math.min(a.w * 0.7, a.h * 0.6 * aspect);
-        var layer = { type: "img", img: img, aspect: aspect, w: w, cx: c.x, cy: a.y + (w / aspect) / 2 + a.h * 0.06 };
-        layers.push(layer);
-        files.push(file);
-        selected = layer;
-        placement = "";
-        draw();
+        var c = zoneCenter(), aspect = img.naturalWidth / img.naturalHeight;
+        var w = Math.min(c.z.w * 0.75, c.z.h * 0.75 * aspect);
+        var l = { id: nextId++, type: "img", aspect: aspect, w: w, cx: c.x, cy: c.y, rot: 0, flip: false, knock: false };
+        imgs[l.id] = { img: img, file: file };
+        layers.push(l);
+        select(l);
+        commit();
       };
-      img.onerror = function () {
-        picMsg.textContent = "That picture didn't work. Try a JPG or PNG, or just send it to us later.";
-      };
+      img.onerror = function () { addMsg.textContent = "That picture didn't work. Try a JPG or PNG."; };
       img.src = url;
     }
 
     function addText(text) {
-      text = String(text || "").trim();
-      if (!text) { textIn.focus(); return; }
-      var a = area(), c = centerOfArea();
-      var layer = { type: "text", text: text, font: fontIdx, color: autoInk(), size: 48, cx: c.x, cy: c.y };
-      // shrink long words so they start inside the dotted box
-      ctx.font = fontOf(layer);
-      var w = ctx.measureText(text).width;
-      if (w > a.w * 0.95) layer.size = Math.max(14, Math.floor(48 * (a.w * 0.95) / w));
-      if (layer.size * 1.2 > a.h) layer.size = Math.floor(a.h / 1.3);
-      if (layers.length) { // sit just under whatever is already there
-        var low = Math.max.apply(null, layers.map(function (l) { var b = box(l); return b.y + b.h; }));
-        layer.cy = Math.min(H - layer.size, low + layer.size * 0.75);
+      var c = zoneCenter();
+      var l = {
+        id: nextId++, type: "text", text: text || "Your text", font: lastFont, size: 40, bold: false, italic: false,
+        align: "center", spacing: 0, lineHeight: 1.15, color: lastColor || (isDark(color) ? "#FFFFFF" : "#1C2B3A"),
+        stroke: isDark(color) ? "#1C2B3A" : "#FFFFFF", strokeW: 0, cx: c.x, cy: c.y, rot: 0
+      };
+      // start small enough to sit inside the stitch area
+      var t = textInfo(l);
+      if (t.w > c.z.w * 0.9) l.size = Math.max(10, l.size * (c.z.w * 0.9) / t.w);
+      if (layers.length) {
+        var g = groupBounds();
+        l.cy = Math.min(c.z.y + c.z.h - l.size * 0.6, g.y2 + l.size * 0.75);
       }
-      layers.push(layer);
-      selected = layer;
-      textIn.value = "";
-      draw();
+      layers.push(l);
+      select(l);
+      commit();
+      ensureFont(l.font);
+      var ta = boxEdit.querySelector("textarea");
+      if (ta && !text) { ta.focus(); ta.select(); }
     }
 
-    function applyPlacement(p) {
-      var a = area();
-      placement = p.label;
-      if (!layers.length) { draw(); return; }
-      // move everything together, keeping the pieces arranged as they are
-      var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      layers.forEach(function (l) {
-        var b = box(l);
-        minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
-        maxX = Math.max(maxX, b.x + b.w); maxY = Math.max(maxY, b.y + b.h);
-      });
-      var gw = maxX - minX, gcx = (minX + maxX) / 2, gcy = (minY + maxY) / 2;
-      var k = (a.w * p.size) / gw;
-      var tx = a.x + a.w * p.cx, ty = a.y + a.h * p.cy + ((maxY - minY) * k) / 2;
-      layers.forEach(function (l) {
-        l.cx = tx + (l.cx - gcx) * k;
-        l.cy = ty + (l.cy - gcy) * k;
-        if (l.type === "img") l.w *= k; else l.size = Math.max(8, l.size * k);
-      });
-      draw();
-    }
-
-    function scale(k) {
-      if (!selected) return;
-      if (selected.type === "img") selected.w = Math.max(24, Math.min(W * 1.2, selected.w * k));
-      else selected.size = Math.max(10, Math.min(220, selected.size * k));
-      placement = "";
-      draw();
-    }
-
-    /* ---------- buttons ---------- */
-    pickBtn.addEventListener("click", function () { picker.click(); });
-    picker.addEventListener("change", function () { addImage(picker.files[0]); picker.value = ""; });
-    textBtn.addEventListener("click", function () { addText(textIn.value); });
-    textIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addText(textIn.value); } });
-    bigger.addEventListener("click", function () { scale(1.15); });
-    smaller.addEventListener("click", function () { scale(1 / 1.15); });
-    remove.addEventListener("click", function () {
-      if (!selected) return;
-      var i = layers.indexOf(selected);
-      if (selected.type === "img") {
-        var n = layers.slice(0, i).filter(function (l) { return l.type === "img"; }).length;
-        files.splice(n, 1);
+    function applyZone(i) {
+      zoneIdx = i; zoneChosen = true;
+      var z = zoneBox(zone()), g = groupBounds();
+      if (g) { // fit the whole design into the area, keeping its layout
+        var gw = g.x2 - g.x, gh = g.y2 - g.y, fill = zone().fill || 0.9;
+        var k = Math.min((z.w * fill) / gw, (z.h * fill) / gh);
+        var gcx = (g.x + g.x2) / 2, gcy = (g.y + g.y2) / 2, tx = z.x + z.w / 2, ty = z.y + z.h / 2;
+        layers.forEach(function (l) {
+          l.cx = tx + (l.cx - gcx) * k;
+          l.cy = ty + (l.cy - gcy) * k;
+          scaleLayer(l, k);
+        });
       }
-      layers.splice(i, 1);
-      selected = null;
+      draw(); commit();
+    }
+
+    function scaleLayer(l, k) {
+      if (l.type === "img") l.w = Math.max(12, l.w * k);
+      else { l.size = Math.max(6, l.size * k); l.spacing *= k; l.strokeW *= k; }
+    }
+
+    function paintZones() {
+      zonesRow.innerHTML = "";
+      shape().zones.forEach(function (z, i) {
+        var b = el("button", "eed-btn", z.label);
+        b.type = "button";
+        b.addEventListener("click", function () { applyZone(i); });
+        zonesRow.appendChild(b);
+      });
+      boxPlace.style.display = shape().zones.length > 1 || layers.length ? "" : "none";
+    }
+
+    /* ---------- selection + the edit panel ---------- */
+    function select(l) {
+      selected = l;
+      paintEdit();
       draw();
+    }
+
+    function fontOptions(current) {
+      var groups = {}, html = "";
+      FONTS.forEach(function (f) { (groups[f.group] = groups[f.group] || []).push(f.name); });
+      if (customFonts.length) groups["Your fonts"] = customFonts.slice();
+      Object.keys(groups).forEach(function (g) {
+        html += '<optgroup label="' + esc(g) + '">' + groups[g].map(function (n) {
+          return '<option value="' + esc(n) + '" style="font-family:\'' + esc(n) + '\'"' + (n === current ? " selected" : "") + ">" + esc(n) + "</option>";
+        }).join("") + "</optgroup>";
+      });
+      return html;
+    }
+
+    function colorRow(current, name) {
+      return '<div class="eed-colors" data-colors="' + name + '">' +
+        THREADS.map(function (c) { return '<button type="button" class="eed-dot' + (c === current ? " on" : "") + '" data-c="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join("") +
+        '<label class="eed-pick" title="Pick any colour"><input type="color" value="' + current + '" data-picker="' + name + '"></label>' +
+        '<input type="text" class="eed-hex" value="' + current + '" data-hex="' + name + '" maxlength="7" aria-label="Colour code"></div>';
+    }
+
+    function range(label, key, min, max, step, val, fmt) {
+      return '<div class="eed-field"><label>' + label + '</label><div class="eed-range"><input type="range" data-k="' + key +
+        '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"><span data-v="' + key + '">' + fmt(val) + "</span></div></div>";
+    }
+
+    function paintEdit() {
+      paintZones();
+      var l = selected;
+      if (!l) {
+        boxEdit.innerHTML = '<h4>Edit</h4><p class="eed-hint">' + (layers.length ? "Tap your logo or words on the preview to change them." : "Add a logo or words above.") + "</p>";
+        return;
+      }
+      if (l.type === "img") {
+        boxEdit.innerHTML = '<h4>Picture</h4><div class="eed-two">' +
+          '<button type="button" class="eed-btn' + (l.knock ? " on" : "") + '" data-act="knock">' + (l.knock ? "✓ " : "") + "Remove white background</button>" +
+          '<button type="button" class="eed-btn" data-act="flip">↔ Flip</button></div>' +
+          '<p class="eed-sub">Use “Remove white background” if your logo has a white box around it.</p>';
+        return;
+      }
+      boxEdit.innerHTML = '<h4>Words</h4>' +
+        '<div class="eed-field"><label>Text</label><textarea data-k="text" rows="2">' + esc(l.text) + "</textarea></div>" +
+        '<div class="eed-field"><label>Font</label><select data-k="font" style="font-family:\'' + esc(l.font) + '\'">' + fontOptions(l.font) + "</select></div>" +
+        '<div class="eed-field"><label>Colour</label>' + colorRow(l.color, "color") + "</div>" +
+        '<div class="eed-field"><label>Style</label><div class="eed-two">' +
+          '<div class="eed-seg"><button type="button" data-t="bold" class="' + (l.bold ? "on" : "") + '"><b>B</b></button><button type="button" data-t="italic" class="' + (l.italic ? "on" : "") + '"><i>I</i></button></div>' +
+          '<div class="eed-seg">' + ["left", "center", "right"].map(function (a) {
+            return '<button type="button" data-align="' + a + '" class="' + (l.align === a ? "on" : "") + '" title="Align ' + a + '">' + (a === "left" ? "⇤" : a === "center" ? "↔" : "⇥") + "</button>";
+          }).join("") + "</div></div></div>" +
+        range("Size", "size", 8, 160, 1, Math.round(l.size), function (v) { return v; }) +
+        range("Letter spacing", "spacing", -5, 30, 0.5, l.spacing, function (v) { return v; }) +
+        range("Line spacing", "lineHeight", 0.8, 2, 0.05, l.lineHeight, function (v) { return Number(v).toFixed(2); }) +
+        range("Outline", "strokeW", 0, 8, 0.5, l.strokeW, function (v) { return Number(v) ? v : "off"; }) +
+        '<div class="eed-field" data-outline' + (l.strokeW > 0 ? "" : ' hidden') + '><label>Outline colour</label>' + colorRow(l.stroke, "stroke") + "</div>" +
+        '<details class="eed-adv"><summary>Advanced: use another font</summary>' +
+          '<div class="eed-field"><label>Any Google Font, by name</label><div class="eed-inline"><input type="text" data-gfont placeholder="e.g. Yellowtail"><button type="button" class="eed-btn" data-act="gfont">Load</button></div></div>' +
+          '<div class="eed-field"><label>Or upload a font file (.ttf, .otf, .woff)</label><input type="file" data-ffile accept=".ttf,.otf,.woff,.woff2"></div>' +
+          '<div class="eed-msg" data-fmsg></div></details>';
+    }
+
+    function setColorUI(name, hex) {
+      boxEdit.querySelectorAll('[data-colors="' + name + '"] .eed-dot').forEach(function (d) { d.classList.toggle("on", d.getAttribute("data-c") === hex); });
+      var p = boxEdit.querySelector('[data-picker="' + name + '"]'); if (p) p.value = hex;
+      var h = boxEdit.querySelector('[data-hex="' + name + '"]'); if (h && document.activeElement !== h) h.value = hex;
+    }
+
+    function setProp(k, v) {
+      var l = selected;
+      if (!l) return;
+      if (k === "size" || k === "spacing" || k === "lineHeight" || k === "strokeW") l[k] = Number(v);
+      else l[k] = v;
+      if (k === "font") { lastFont = v; ensureFont(v); boxEdit.querySelector('select[data-k="font"]').style.fontFamily = "'" + v + "'"; }
+      if (k === "color") lastColor = v;
+      if (k === "strokeW") { var o = boxEdit.querySelector("[data-outline]"); if (o) o.hidden = !(l.strokeW > 0); }
+      draw(); commitSoon();
+    }
+
+    boxEdit.addEventListener("input", function (e) {
+      var t = e.target, k = t.getAttribute("data-k");
+      if (k) {
+        setProp(k, t.value);
+        var v = boxEdit.querySelector('[data-v="' + k + '"]');
+        if (v) v.textContent = k === "lineHeight" ? Number(t.value).toFixed(2) : k === "strokeW" && !Number(t.value) ? "off" : t.value;
+        return;
+      }
+      var pk = t.getAttribute("data-picker");
+      if (pk) { var hx = t.value.toUpperCase(); setProp(pk, hx); setColorUI(pk, hx); return; }
+      var hk = t.getAttribute("data-hex");
+      if (hk) { var ok = cleanHex(t.value); if (ok) { setProp(hk, ok); setColorUI(hk, ok); } }
+    });
+    boxEdit.addEventListener("change", function (e) {
+      var t = e.target;
+      if (t.hasAttribute("data-ffile")) loadFontFile(t.files[0]);
+    });
+    boxEdit.addEventListener("click", function (e) {
+      var t = e.target.closest("button");
+      if (!t || !selected) return;
+      var l = selected;
+      if (t.hasAttribute("data-c")) { var c = t.getAttribute("data-c"), name = t.parentNode.getAttribute("data-colors"); setProp(name, c); setColorUI(name, c); return; }
+      if (t.hasAttribute("data-t")) { var p = t.getAttribute("data-t"); l[p] = !l[p]; t.classList.toggle("on", l[p]); draw(); commit(); return; }
+      if (t.hasAttribute("data-align")) {
+        l.align = t.getAttribute("data-align");
+        t.parentNode.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b === t); });
+        draw(); commit(); return;
+      }
+      var a = t.getAttribute("data-act");
+      if (a === "knock") { l.knock = !l.knock; paintEdit(); draw(); commit(); }
+      if (a === "flip") { l.flip = !l.flip; draw(); commit(); }
+      if (a === "gfont") loadGoogleFont(boxEdit.querySelector("[data-gfont]").value);
     });
 
-    /* ---------- dragging ---------- */
+    /* ---------- fonts ---------- */
+    function ensureFont(name) {
+      if (!document.fonts || !document.fonts.load) return;
+      Promise.all([document.fonts.load("400 40px \"" + name + "\""), document.fonts.load("700 40px \"" + name + "\"")])
+        .then(function () { draw(); }).catch(function () {});
+    }
+    function fontMsg(m, ok) {
+      var f = boxEdit.querySelector("[data-fmsg]");
+      if (f) { f.textContent = m; f.style.color = ok ? "#2E7D4F" : ""; }
+    }
+    function addCustomFont(name) {
+      var builtIn = FONTS.some(function (f) { return f.name === name; });
+      if (!builtIn && customFonts.indexOf(name) < 0) customFonts.push(name);
+      setProp("font", name);
+      var sel = boxEdit.querySelector('select[data-k="font"]');
+      if (sel) { sel.innerHTML = fontOptions(name); sel.style.fontFamily = "'" + name + "'"; }
+      fontMsg("“" + name + "” is ready. It's now in the font list.", true);
+      commit();
+    }
+    function loadGoogleFont(name) {
+      name = String(name || "").trim().replace(/\s+/g, " ");
+      if (!/^[A-Za-z0-9 ]{2,40}$/.test(name)) { fontMsg("Type the font's name exactly as it appears on fonts.google.com."); return; }
+      fontMsg("Loading…", true);
+      var link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://fonts.googleapis.com/css2?family=" + name.replace(/ /g, "+") + "&display=swap";
+      link.onload = function () {
+        document.fonts.load("40px \"" + name + "\"").then(function (list) {
+          if (list && list.length) addCustomFont(name);
+          else fontMsg("Couldn't find “" + name + "”. Check the spelling on fonts.google.com.");
+        });
+      };
+      link.onerror = function () { fontMsg("Couldn't find “" + name + "”. Check the spelling on fonts.google.com."); };
+      document.head.appendChild(link);
+    }
+    function loadFontFile(file) {
+      if (!file) return;
+      var name = file.name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9 ]+/g, " ").trim() || "My Font";
+      fontMsg("Loading…", true);
+      file.arrayBuffer().then(function (buf) {
+        var face = new FontFace(name, buf);
+        return face.load().then(function (f) { document.fonts.add(f); addCustomFont(name); });
+      }).catch(function () { fontMsg("That file isn't a font this browser can use. Try a .ttf or .otf file."); });
+    }
+
+    /* ---------- add buttons ---------- */
+    boxAdd.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-add]");
+      if (!b) return;
+      if (b.getAttribute("data-add") === "img") picker.click(); else addText("");
+    });
+    picker.addEventListener("change", function () { addImage(picker.files[0]); picker.value = ""; });
+
+    /* ---------- floating toolbar ---------- */
+    function layerIndex(l) { return layers.indexOf(l); }
+    floatBar.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-a]");
+      if (!b || !selected) return;
+      var a = b.getAttribute("data-a"), i = layerIndex(selected);
+      if (a === "del") removeSelected();
+      if (a === "dup") duplicate();
+      if (a === "up" && i < layers.length - 1) { layers.splice(i, 1); layers.splice(i + 1, 0, selected); draw(); commit(); }
+      if (a === "down" && i > 0) { layers.splice(i, 1); layers.splice(i - 1, 0, selected); draw(); commit(); }
+    });
+    function removeSelected() {
+      if (!selected) return;
+      layers.splice(layerIndex(selected), 1);
+      selected = null;
+      paintEdit(); draw(); commit();
+    }
+    function duplicate() {
+      if (!selected) return;
+      var copy = JSON.parse(JSON.stringify(selected));
+      copy.id = nextId++;
+      copy.cx += 14; copy.cy += 14;
+      if (copy.type === "img") imgs[copy.id] = imgs[selected.id];
+      layers.push(copy);
+      select(copy); commit();
+    }
+
+    /* ---------- mouse / finger on the preview ---------- */
     function pos(e) {
       var r = canvas.getBoundingClientRect();
       return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
     }
-    function hit(p) {
+    function hitLayer(p) {
+      var u = unit();
       for (var i = layers.length - 1; i >= 0; i--) {
-        var b = box(layers[i]);
-        var pad = 14; // generous, for fingers
-        if (p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad) return layers[i];
+        var l = layers[i], q = toLocal(l, p), sz = size(l), pad = 10 * u;
+        if (Math.abs(q.x) <= sz.w / 2 + pad && Math.abs(q.y) <= sz.h / 2 + pad) return l;
       }
       return null;
     }
+    function hitHandle(p) {
+      if (!selected) return null;
+      var hp = handlePoints(selected), u = unit(), r = 16 * u;
+      if (Math.hypot(p.x - hp.rot.x, p.y - hp.rot.y) <= r) return { kind: "rot" };
+      for (var i = 0; i < 4; i++) if (Math.hypot(p.x - hp.corners[i].x, p.y - hp.corners[i].y) <= r) return { kind: "scale" };
+      return null;
+    }
+
     var drag = null;
     canvas.addEventListener("pointerdown", function (e) {
-      var p = pos(e), l = hit(p);
-      selected = l;
-      if (l) {
-        drag = { l: l, dx: p.x - l.cx, dy: p.y - l.cy };
+      var p = pos(e), h = hitHandle(p);
+      if (h) {
+        var l = selected;
+        drag = h.kind === "rot"
+          ? { kind: "rot", l: l, a0: Math.atan2(p.y - l.cy, p.x - l.cx), rot0: l.rot }
+          : { kind: "scale", l: l, d0: Math.hypot(p.x - l.cx, p.y - l.cy) || 1, snap: JSON.parse(JSON.stringify(l)) };
+      } else {
+        var hit = hitLayer(p);
+        if (hit !== selected) select(hit);
+        if (hit) drag = { kind: "move", l: hit, dx: p.x - hit.cx, dy: p.y - hit.cy, moved: false };
+      }
+      if (drag) {
         try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-        canvas.style.cursor = "grabbing";
+        e.preventDefault();
+        floatBar.classList.remove("show");
+      }
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      var p = pos(e);
+      if (!drag) {
+        var h = hitHandle(p);
+        canvas.style.cursor = h ? (h.kind === "rot" ? "grab" : "nwse-resize") : hitLayer(p) ? "move" : "default";
+        return;
+      }
+      var l = drag.l;
+      if (drag.kind === "move") {
+        var nx = p.x - drag.dx, ny = p.y - drag.dy, z = zoneBox(zone()), snap = 6 * unit();
+        guides.v = Math.abs(nx - (z.x + z.w / 2)) < snap;
+        guides.h = Math.abs(ny - (z.y + z.h / 2)) < snap;
+        l.cx = guides.v ? z.x + z.w / 2 : Math.max(0, Math.min(W, nx));
+        l.cy = guides.h ? z.y + z.h / 2 : Math.max(0, Math.min(H, ny));
+        drag.moved = true;
+      } else if (drag.kind === "scale") {
+        var k = Math.hypot(p.x - l.cx, p.y - l.cy) / drag.d0;
+        var s = drag.snap;
+        if (l.type === "img") l.w = Math.max(12, s.w * k);
+        else { l.size = Math.max(6, Math.min(300, s.size * k)); l.spacing = s.spacing * k; l.strokeW = s.strokeW * k; }
+      } else {
+        var a = drag.rot0 + Math.atan2(p.y - l.cy, p.x - l.cx) - drag.a0;
+        var deg = a * 180 / Math.PI, near = Math.round(deg / 45) * 45;
+        if (Math.abs(deg - near) < 4) a = near * Math.PI / 180;
+        l.rot = a;
       }
       draw();
     });
-    canvas.addEventListener("pointermove", function (e) {
+    function endDrag() {
       if (!drag) return;
-      var p = pos(e);
-      drag.l.cx = Math.max(0, Math.min(W, p.x - drag.dx));
-      drag.l.cy = Math.max(0, Math.min(H, p.y - drag.dy));
-      placement = "";
+      var changed = drag.kind !== "move" || drag.moved;
+      drag = null;
+      guides.v = guides.h = false;
+      if (selected && selected.type === "text") {
+        var r = boxEdit.querySelector('input[data-k="size"]'), v = boxEdit.querySelector('[data-v="size"]');
+        if (r) r.value = Math.round(selected.size);
+        if (v) v.textContent = Math.round(selected.size);
+      }
       draw();
-    });
-    function endDrag() { drag = null; canvas.style.cursor = "grab"; }
+      if (changed) commit();
+    }
     canvas.addEventListener("pointerup", endDrag);
     canvas.addEventListener("pointercancel", endDrag);
-    // Stop the page scrolling only when a finger lands on a design piece.
+    // let the page scroll unless a finger lands on the design
     canvas.addEventListener("touchstart", function (e) {
       var t = e.touches[0];
-      if (t && hit(pos(t))) e.preventDefault();
+      if (t && (hitHandle(pos(t)) || hitLayer(pos(t)))) e.preventDefault();
     }, { passive: false });
 
-    ["dragenter", "dragover"].forEach(function (ev) {
-      stage.addEventListener(ev, function (e) { e.preventDefault(); stage.classList.add("drop"); });
+    // keyboard: delete, arrows, duplicate, undo/redo, escape
+    document.addEventListener("keydown", function (e) {
+      var tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+      if (!root.isConnected || root.offsetParent === null) return;
+      var mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); (e.shiftKey ? redoBtn : undoBtn).click(); return; }
+      if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redoBtn.click(); return; }
+      if (!selected) return;
+      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeSelected(); }
+      else if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicate(); }
+      else if (e.key === "Escape") { select(null); }
+      else if (/^Arrow/.test(e.key)) {
+        e.preventDefault();
+        var step = e.shiftKey ? 10 : 1;
+        if (e.key === "ArrowLeft") selected.cx -= step;
+        if (e.key === "ArrowRight") selected.cx += step;
+        if (e.key === "ArrowUp") selected.cy -= step;
+        if (e.key === "ArrowDown") selected.cy += step;
+        draw(); commitSoon();
+      }
     });
-    ["dragleave", "drop"].forEach(function (ev) {
-      stage.addEventListener(ev, function (e) { e.preventDefault(); stage.classList.remove("drop"); });
-    });
+
+    // drop a picture onto the preview
+    ["dragenter", "dragover"].forEach(function (ev) { stage.addEventListener(ev, function (e) { e.preventDefault(); stage.classList.add("drop"); }); });
+    ["dragleave", "drop"].forEach(function (ev) { stage.addEventListener(ev, function (e) { e.preventDefault(); stage.classList.remove("drop"); }); });
     stage.addEventListener("drop", function (e) {
       var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (f && /^image\//.test(f.type)) addImage(f);
-      else if (f) picMsg.textContent = "That file isn't a picture. Try a JPG or PNG.";
+      else if (f) addMsg.textContent = "That file isn't a picture. Try a JPG or PNG.";
     });
+    window.addEventListener("resize", function () { draw(); });
 
-    if (document.fonts && document.fonts.load) {
-      Promise.all([
-        document.fonts.load("700 40px 'Dancing Script'"),
-        document.fonts.load("700 40px 'Fraunces'"),
-        document.fonts.load("700 40px 'Inter'")
-      ]).then(function () { draw(); }).catch(function () {});
-    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { draw(); });
 
+    paintEdit();
     draw();
+    commit();
     loadPhoto(shape().src, function () { draw(); });
     Object.keys(SHAPES).forEach(function (k) { loadPhoto(SHAPES[k].src, function () {}); });
+
+    /* ---------- exports ---------- */
+    function renderArt(dpi) {
+      var g = groupBounds();
+      if (!g) return null;
+      var ppi = pxPerInch(), pad = 2;
+      var wIn = (g.x2 - g.x) / ppi, hIn = (g.y2 - g.y) / ppi;
+      var k = Math.min(dpi / ppi, 4000 / Math.max(g.x2 - g.x, g.y2 - g.y));
+      var c = document.createElement("canvas");
+      c.width = Math.ceil((g.x2 - g.x) * k) + pad * 2;
+      c.height = Math.ceil((g.y2 - g.y) * k) + pad * 2;
+      var x = c.getContext("2d");
+      x.setTransform(k, 0, 0, k, pad - g.x * k, pad - g.y * k);
+      layers.forEach(function (l) { paintLayer(x, l); });
+      return { canvas: c, widthIn: wIn, heightIn: hIn, pxPerIn: k * ppi };
+    }
+
+    function blobOf(type, quality) {
+      return new Promise(function (resolve) {
+        var keep = selected; selected = null;
+        draw(true);
+        canvas.toBlob(function (b) { selected = keep; draw(); resolve(b); }, type || "image/png", quality);
+      });
+    }
 
     /* ---------- what the pages use ---------- */
     return {
       setShape: function (name) {
         if (!SHAPES[name] || name === shapeName) return;
-        var had = photo() ? area() : null;
+        var had = photo() ? zoneBox(zone()) : null;
         shapeName = name;
+        zoneIdx = 0; zoneChosen = false;
         loadPhoto(shape().src, function () {
           if (shapeName !== name) return;
-          var to = area();
-          if (had) {
-            var k = Math.min(to.w / had.w, to.h / had.h);
-            layers.forEach(function (l) { // carry the design over to the new item
-              l.cx = to.x + to.w / 2 + (l.cx - (had.x + had.w / 2)) * k;
-              l.cy = to.y + to.h / 2 + (l.cy - (had.y + had.h / 2)) * k;
-              if (l.type === "img") l.w *= k; else l.size = Math.max(10, l.size * k);
+          if (had && layers.length) {
+            var to = zoneBox(zone()), g = groupBounds();
+            var gw = g.x2 - g.x, gh = g.y2 - g.y, fill = zone().fill || 0.9;
+            var k = Math.min(1.6, (to.w * fill) / gw, (to.h * fill) / gh);
+            var gcx = (g.x + g.x2) / 2, gcy = (g.y + g.y2) / 2;
+            layers.forEach(function (l) {
+              l.cx = to.x + to.w / 2 + (l.cx - gcx) * k;
+              l.cy = to.y + to.h / 2 + (l.cy - gcy) * k;
+              scaleLayer(l, k);
             });
           }
-          placement = "";
-          draw();
+          paintEdit(); draw(); commit();
         });
-        draw();
+        paintZones(); draw();
       },
       setColor: function (hex) {
-        var before = autoInk();
+        var before = isDark(color);
         color = hex;
-        var after = autoInk();
-        // keep automatic lettering readable when the item colour flips light/dark
-        if (!ink) layers.forEach(function (l) { if (l.type === "text" && l.color === before) l.color = after; });
-        draw();
+        // keep automatic lettering readable when the item flips light/dark
+        if (before !== isDark(color)) layers.forEach(function (l) {
+          if (l.type === "text" && !lastColor) l.color = isDark(color) ? "#FFFFFF" : "#1C2B3A";
+        });
+        paintEdit(); draw();
       },
       addImage: addImage,
       addText: addText,
       hasContent: function () { return layers.length > 0; },
       getText: function () {
-        return layers.filter(function (l) { return l.type === "text"; }).map(function (l) { return l.text; }).join(" / ");
+        return layers.filter(function (l) { return l.type === "text"; }).map(function (l) { return l.text.replace(/\n/g, " "); }).join(" / ");
       },
-      getFiles: function () { return files.slice(); },
-      getPlacement: function () { return placement; },
+      getFiles: function () {
+        var seen = [];
+        layers.forEach(function (l) { var r = imgs[l.id]; if (l.type === "img" && r && seen.indexOf(r.file) < 0) seen.push(r.file); });
+        return seen;
+      },
+      getFonts: function () {
+        var f = [];
+        layers.forEach(function (l) { if (l.type === "text" && f.indexOf(l.font) < 0) f.push(l.font); });
+        return f;
+      },
+      getPlacement: function () { return layers.length ? zone().label : ""; },
+      getSizeInches: function () {
+        var g = groupBounds();
+        return g ? { w: (g.x2 - g.x) / pxPerInch(), h: (g.y2 - g.y) / pxPerInch() } : null;
+      },
       onChange: function (fn) { root._onchange = fn; },
-      clear: function () { layers = []; files = []; selected = null; placement = ""; draw(); },
-      exportBlob: function () {
-        return new Promise(function (resolve) {
-          draw(true);
-          canvas.toBlob(function (b) { draw(); resolve(b); }, "image/png");
-        });
-      }
+      clear: function () { layers = []; selected = null; zoneIdx = 0; zoneChosen = false; paintEdit(); draw(); commit(); },
+      exportBlob: function () { return blobOf("image/png"); },
+      exportMockup: function (type) { return blobOf(type || "image/png", 0.92); },
+      exportArt: function (dpi) { return renderArt(dpi || 300); }
     };
   }
 
