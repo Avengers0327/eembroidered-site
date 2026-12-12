@@ -17,12 +17,11 @@ import {
   Mesh, Group, MeshPhysicalMaterial, MeshBasicMaterial, CanvasTexture, Texture, Box3, Vector3, Vector2,
   SphereGeometry, BufferGeometry, Float32BufferAttribute, TubeGeometry, CatmullRomCurve3, PlaneGeometry,
   BoxGeometry, DoubleSide, SRGBColorSpace, LinearFilter, LinearMipmapLinearFilter, Color, MathUtils,
-  PMREMGenerator, NeutralToneMapping
+  AmbientLight, NeutralToneMapping
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /* ---------- the models ----------
@@ -253,7 +252,7 @@ varying vec3 vObjPos;
 varying vec3 vObjN;
 uniform sampler2D uPhotoF; uniform sampler2D uPhotoB;
 uniform sampler2D uArtF; uniform sampler2D uArtB;
-uniform float uHasB; uniform float uPhotoOn; uniform vec2 uMin; uniform vec2 uSize;
+uniform float uHasB; uniform float uPhotoOn; uniform float uRefF; uniform float uRefB; uniform vec2 uMin; uniform vec2 uSize;
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }`)
       .replace("#include <map_fragment>", `
 vec2 uvF = (vObjPos.xy - uMin) / uSize;
@@ -269,12 +268,13 @@ float mF = min(min(texture2D(uPhotoF, uvF + o1).a, texture2D(uPhotoF, uvF - o1).
 float mB = min(min(texture2D(uPhotoB, uvB + o1).a, texture2D(uPhotoB, uvB - o1).a), min(texture2D(uPhotoB, uvB + o2).a, texture2D(uPhotoB, uvB - o2).a));
 pF.a = min(pF.a, mF); pB.a = min(pB.a, mB);
 // the photo's folds and seams, as a brightness multiplier around 1 (the 3D lights do the rest)
-float sF = clamp(pow(lum(pF.rgb) / 0.93, 1.25), 0.3, 1.0);
-float sB = clamp(pow(lum(pB.rgb) / 0.93, 1.25), 0.3, 1.0);
+// each photo's folds relative to its own average brightness, so front and back match
+float sF = clamp(pow(lum(pF.rgb) / uRefF, 1.2), 0.3, 1.12);
+float sB = clamp(pow(lum(pB.rgb) / uRefB, 1.2), 0.3, 1.12);
 // fade out near the photo's outline, where its edge pixels are light
 float eF = pow(pF.a, 6.0), eB = pow(pB.a, 6.0);
 float aF = wF * eF * uPhotoOn, aB = wB * eB * uHasB * uPhotoOn;
-float base = mix(1.0, 0.9, uPhotoOn);
+float base = mix(0.8, 1.0, uPhotoOn); // plain fabric a shade below pure white
 float shade = mix(base, sF, aF);
 shade = mix(shade, sB, aB * (1.0 - aF));
 diffuseColor.rgb *= shade;
@@ -299,6 +299,14 @@ function tex(src) {
   t.anisotropy = aniso;
   t.needsUpdate = true;
   return t;
+}
+// the average brightness of a product photo (where the item is)
+function photoLevel(img) {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0, 64, 64);
+  const d = x.getImageData(0, 0, 64, 64).data; let s = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { s += (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255; n++; }
+  return n ? Math.pow(s / n, 1.0) : 0.9;
 }
 function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -328,22 +336,19 @@ export async function open(container, opts) {
   const scene = new Scene();
   const camera = new PerspectiveCamera(30, 1, 0.05, 50);
 
-  // photo-studio light: a soft room all around, one main light from the front left, a gentle one behind
-  const pmrem = new PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = envTex;
-  scene.environmentIntensity = 1.0;
-  pmrem.dispose();
+  // even light all around (a soft fill from every direction)
+  const amb = new AmbientLight(0xffffff, 2.1); scene.add(amb);
   // the same light from front, back and both sides, so every angle is well lit
   for (const [x, z] of [[0, 4], [0, -4], [4, 0], [-4, 0]]) {
-    const l = new DirectionalLight(0xffffff, 0.55); l.position.set(x, 2.2, z); scene.add(l);
+    const l = new DirectionalLight(0xffffff, 0.85); l.position.set(x, 2.2, z); scene.add(l);
   }
-  const topL = new DirectionalLight(0xffffff, 0.35); topL.position.set(0, 5, 0.5); scene.add(topL);
+  const topL = new DirectionalLight(0xffffff, 0.55); topL.position.set(0, 5, 0.5); scene.add(topL);
 
   const [imgF, imgB] = await Promise.all([loadImage(opts.photoFront), opts.photoBack ? loadImage(opts.photoBack) : null]);
   const u = {
     uPhotoF: { value: tex(imgF) }, uPhotoB: { value: imgB ? tex(imgB) : tex(blank) }, uHasB: { value: imgB ? 1 : 0 },
     uPhotoOn: { value: def.photo === false ? 0 : 1 },
+    uRefF: { value: photoLevel(imgF) }, uRefB: { value: imgB ? photoLevel(imgB) : 1 },
     uArtF: { value: tex(opts.artFront || blank) }, uArtB: { value: tex(opts.artBack || blank) },
     uMin: { value: new Vector2() }, uSize: { value: new Vector2(1, 1) }
   };
@@ -475,7 +480,7 @@ export async function open(container, opts) {
     close() {
       closed = true; ro.disconnect(); controls.dispose(); document.removeEventListener("visibilitychange", onVis);
       scene.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
-      mat.dispose(); shadow.material.dispose(); shTex.dispose(); envTex.dispose();
+      mat.dispose(); shadow.material.dispose(); shTex.dispose();
       Object.values(u).forEach((x) => x.value && x.value.dispose && x.value.dispose());
       renderer.dispose(); renderer.domElement.remove();
     }
