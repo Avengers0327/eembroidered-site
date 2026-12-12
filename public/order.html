@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Shop | Everything Embroidered</title>
-<link rel="stylesheet" href="style.css?v=202612121631">
-<link rel="stylesheet" href="staff.css?v=202612121631">
+<link rel="stylesheet" href="style.css?v=202612121634">
+<link rel="stylesheet" href="staff.css?v=202612121634">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -180,6 +180,7 @@
   .done .num { font-family: 'Fraunces', serif; font-size: 2.6rem; font-weight: 600; color: var(--terracotta-dark); margin: 4px 0 14px; }
   .hp { position: absolute; left: -9999px; opacity: 0; height: 0; width: 0; }
   [hidden] { display: none !important; }
+.sw-note{margin:10px 0 0;font-size:.88rem;color:#57534A}
 </style>
 </head>
 <body>
@@ -241,6 +242,7 @@
         <div class="opt" id="optColor">
           <div class="opt-label">Color: <span id="colorName"></span></div>
           <div class="sw-row" id="swatches"></div>
+          <p class="sw-note">These colors may not all be in stock. We'll confirm your color when we call, and offer the closest match if needed.</p>
         </div>
 
         <div class="opt" id="optSize">
@@ -384,9 +386,9 @@
   </div>
 </footer>
 
-<script src="gallery-config.js?v=202612121631"></script>
-<script src="staff.js?v=202612121631"></script>
-<script src="designer.js?v=202612121631"></script>
+<script src="gallery-config.js?v=202612121634"></script>
+<script src="staff.js?v=202612121634"></script>
+<script src="designer.js?v=202612121634"></script>
 <script>
 (function () {
   "use strict";
@@ -412,10 +414,16 @@
 
   /* ---------- shop grid ---------- */
   var tintCache = {}, photoCache = {};
-  function frontColors() {
-    var names = shop.frontColors || [];
-    var list = shop.colors.filter(function (c) { return !names.length || names.indexOf(c.name) >= 0; });
+  function productColors(p) {
+    var names = p && p.colors;
+    var list = shop.colors.filter(function (c) { return !names || names.indexOf(c.name) >= 0; });
     return list.length ? list : shop.colors;
+  }
+  function frontColors(p) {
+    var names = shop.frontColors || [];
+    var all = productColors(p);
+    var list = all.filter(function (c) { return !names.length || names.indexOf(c.name) >= 0; });
+    return list.length ? list : all;
   }
   function colorByName(n) { return shop.colors.filter(function (c) { return c.name === n; })[0] || shop.colors[0]; }
 
@@ -447,7 +455,7 @@
     $("grid").innerHTML = shop.products.map(function (p) {
       var def = colorByName(p.defaultColor);
       var dots = p.shape
-        ? '<div class="p-dots">' + frontColors().map(function (c) {
+        ? '<div class="p-dots">' + frontColors(p).map(function (c) {
             return '<i data-color="' + esc(c.name) + '" style="background:' + c.hex + '"' + (c === def ? ' class="on"' : "") + ' title="' + esc(c.name) + '"></i>';
           }).join("") + "</div>"
         : "";
@@ -497,7 +505,7 @@
     // color
     $("optColor").hidden = !p.shape;
     $("swatches").innerHTML = "";
-    shop.colors.forEach(function (c) {
+    productColors(p).forEach(function (c) {
       var b = document.createElement("button");
       b.type = "button"; b.className = "sw" + (c === cur.color ? " on" : "");
       b.style.background = c.hex; b.title = c.name; b.setAttribute("aria-label", c.name);
