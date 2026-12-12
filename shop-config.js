@@ -58,20 +58,20 @@ export default {
 
   // shape: which photo the designer shows (null = no live preview, the
   // customer just describes it). image: photo used when there is no shape.
-  // colors: the short list of colors each product is offered in. The big list above is every Gildan color; only list colors the shop can actually get. Trim these to what is in stock.
+  // colors: an optional short list for a product (leave it out to offer every color above). The big list above is every Gildan color; only list colors the shop can actually get. Trim these to what is in stock.
   // defaultColor: the color shown first in the shop (must be one of frontColors). sized: asks for a size. blurb: the short description on the product page.
   products: [
-    { id: "tshirt", defaultColor: "Navy", colors: ["White","Black","Sport Grey","Charcoal","Navy","Royal","Carolina Blue","Red","Maroon","Forest Green"],  name: "Custom T-Shirt", from: 25, shape: "tshirt", sized: true,
+    { id: "tshirt", defaultColor: "Navy",  name: "Custom T-Shirt", from: 25, shape: "tshirt", sized: true,
       blurb: "A classic tee with your logo, name or design. Add it below and see it on the shirt before you order." },
     { id: "polo", defaultColor: "Red", colors: ["White","Black","Navy","Red","Royal","Forest Green","Sport Grey"],    name: "Custom Polo Shirt", from: 25, shape: "polo", sized: true,
       blurb: "A collared polo for work, teams and events, with your logo on the chest." },
-    { id: "hoodie", defaultColor: "Forest Green", colors: ["White","Black","Sport Grey","Charcoal","Navy","Royal","Red","Maroon","Forest Green"],  name: "Custom Hoodie", from: 25, shape: "hoodie", sized: true,
+    { id: "hoodie", defaultColor: "Forest Green",  name: "Custom Hoodie", from: 25, shape: "hoodie", sized: true,
       blurb: "A pullover hoodie with your logo, name or design on the front." },
     { id: "hat", defaultColor: "Black", colors: ["White","Black","Navy","Red","Sport Grey"],     name: "Custom Hat", from: 25, shape: "hat", sized: false,
       blurb: "A baseball cap with your logo or words on the front." },
     { id: "tote", defaultColor: "White", colors: ["Natural","White","Black","Navy","Red","Royal"],    name: "Custom Tote Bag", from: 25, shape: "tote", sized: false,
       blurb: "A tote bag with your logo, monogram or design." },
-    { id: "towel", defaultColor: "White", colors: ["White"],   name: "Custom Towel or Blanket", from: 25, shape: "towel", sized: false,
+    { id: "towel", defaultColor: "White", colors: ["White","Natural","Sport Grey","Navy","Black"],   name: "Custom Towel or Blanket", from: 25, shape: "towel", sized: false,
       blurb: "A towel or blanket with a name, monogram or design." },
     { id: "stocking", name: "Personalized Christmas Stocking", from: 20, shape: null, sized: false,
       image: "/images_fallback/stockings1.jpg",
