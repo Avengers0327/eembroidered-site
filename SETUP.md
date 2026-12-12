@@ -209,20 +209,25 @@ with a `.dev.vars` file in the project folder containing `ADMIN_PASSWORD=anythin
 
 ---
 
-## Admin page (delete photos)
+## Staff portal (one sign-in for everything)
 
-`/admin` lets staff add and delete photos from the Our Work page. Deleting needs Cloudinary's secret key, so it runs through the Worker (`src/api/photos.js`). The secret stays on Cloudflare, never in the browser. Set `ADMIN_PASSWORD`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` as described above.
+Staff go to **eembroidered.com/staff** (also the "Staff Portal" link at the bottom of every page) and sign in once per device. The password is the `ADMIN_PASSWORD` secret in Cloudflare, and the same sign-in covers every staff page. There is no password in the website's code.
+
+| Page | What it's for |
+|---|---|
+| `/staff` | The portal: big buttons for everything below |
+| `/orders` | Order board: New → Being made → Ready for pickup → Finished |
+| `/order?staff=1` | Take an order for a customer on the phone or at the counter |
+| `/mockup` | Drag a logo onto a shirt, save or send the picture |
+| `/admin` | Website photos: add new work, delete old pictures |
+
+To change the password, edit the `ADMIN_PASSWORD` secret in Cloudflare and redeploy. Every device is signed out at once.
+
+Deleting photos needs Cloudinary's secret key, so it runs through the Worker (`src/api/photos.js`); set `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` as secrets too.
 
 ---
 
-## Online orders (order page, staff order board, mockup tool)
-
-| Page | Who it's for |
-|---|---|
-| `/staff` | Staff home: big buttons for everything below |
-| `/orders` | Staff order board: New → Being made → Ready for pickup → Finished |
-| `/order` | Customer shop (staff-only until you open it) |
-| `/mockup` | Staff mockup tool: drag a logo onto a shirt, save or send the picture |
+## Online orders
 
 Orders are stored in the `ORDERS` KV storage. Each new order also emails the shop through the Contact page's Formspree form; to turn that off add a variable `NOTIFY_FORM_URL` with the value `off`.
 

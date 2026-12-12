@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manage Photos | Everything Embroidered</title>
-<link rel="stylesheet" href="style.css?v=202611112246">
+<link rel="stylesheet" href="staff.css?v=202612121236">
+<link rel="stylesheet" href="style.css?v=202612121236">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -91,8 +92,8 @@
 </head>
 <body>
 
-<div class="up-bar">
-  <div class="name">Everything <span>Embroidered</span></div>
+<div class="top-bar">
+  <div class="name">Everything <span>Embroidered</span> · Staff</div>
 </div>
 
 <div class="wrap">
@@ -100,14 +101,7 @@
   <h1>Manage photos</h1>
   <p class="intro">Add new photos or remove old ones from the Our Work page.</p>
 
-  <form class="login" id="login">
-    <label for="pw">Admin password</label>
-    <input type="password" id="pw" autocomplete="current-password" required>
-    <div class="msg" id="loginMsg"></div>
-    <button class="big-button" id="loginBtn" type="submit">Log in</button>
-  </form>
-
-  <div id="panel" hidden>
+  <div id="panel">
     <button class="big-button" id="pickBtn">
       📷 Add Photos
       <span class="sub">You can pick more than one</span>
@@ -116,27 +110,25 @@
 
     <div class="bar">
       <h2>On the website now</h2>
-      <span><span class="count" id="count"></span> &nbsp; <button class="link-btn" id="logout">Log out</button></span>
+      <span class="count" id="count"></span>
     </div>
     <div class="grid" id="grid"></div>
     <div class="note" id="note" hidden></div>
   </div>
 
-  <a href="index.html" class="back">← Back to the website</a>
 
 </div>
 
 <div class="toast" id="toast"></div>
 
-<script src="gallery-config.js?v=202611112246"></script>
+<script src="staff.js?v=202612121236"></script>
+<script src="gallery-config.js?v=202612121236"></script>
 <script>
 (function () {
   "use strict";
 
   var cfg = window.GALLERY_CONFIG || {};
-  var KEY = "ee_admin_pw";
   var $ = function (id) { return document.getElementById(id); };
-  var pw = null;
 
   function toast(msg) {
     var t = $("toast");
@@ -149,20 +141,7 @@
   function api(action, extra) {
     var body = { action: action };
     for (var k in extra) body[k] = extra[k];
-    return fetch("/api/photos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Admin-Password": pw || "" },
-      body: JSON.stringify(body)
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (data) {
-        if (!r.ok) {
-          var err = new Error(data.message || "Something went wrong (" + r.status + ").");
-          err.code = data.error || r.status;
-          throw err;
-        }
-        return data;
-      });
-    });
+    return EEStaff.api("/api/photos", body);
   }
 
   function showNote(msg, isErr) {
@@ -171,39 +150,6 @@
     n.className = "note" + (isErr ? " err" : "");
     n.hidden = false;
   }
-
-  /* ---------- login ---------- */
-
-  function enter() {
-    $("login").hidden = true;
-    $("panel").hidden = false;
-    load();
-  }
-
-  function logout() {
-    pw = null;
-    try { sessionStorage.removeItem(KEY); } catch (e) {}
-    $("panel").hidden = true;
-    $("login").hidden = false;
-    $("pw").value = "";
-    $("pw").focus();
-  }
-
-  $("login").addEventListener("submit", function (e) {
-    e.preventDefault();
-    pw = $("pw").value;
-    $("loginMsg").textContent = "";
-    $("loginBtn").disabled = true;
-    api("check").then(function () {
-      try { sessionStorage.setItem(KEY, pw); } catch (e2) {}
-      enter();
-    }).catch(function (err) {
-      pw = null;
-      $("loginMsg").textContent = err.message;
-    }).then(function () { $("loginBtn").disabled = false; });
-  });
-
-  $("logout").addEventListener("click", logout);
 
   /* ---------- list + delete ---------- */
 
@@ -223,7 +169,7 @@
       if (!photos.length) showNote("No uploaded photos yet. The Our Work page is showing the built-in photos until you add some.");
       photos.forEach(function (p) { $("grid").appendChild(card(p)); });
     }).catch(function (err) {
-      if (err.code === "auth") { logout(); $("loginMsg").textContent = "Please log in again."; return; }
+      if (err.code === "auth") { location.href = "/staff-login?next=%2Fadmin"; return; }
       showNote(err.message, true);
     });
   }
@@ -298,8 +244,7 @@
 
   /* ---------- start ---------- */
 
-  try { pw = sessionStorage.getItem(KEY); } catch (e) {}
-  if (pw) enter(); else $("pw").focus();
+  EEStaff.requireLogin(function () { load(); });
 })();
 </script>
 

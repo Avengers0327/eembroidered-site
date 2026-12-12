@@ -15,7 +15,9 @@
       "/staff", "/staff.html",
       "/orders", "/orders.html",
       "/mockup", "/mockup.html",
-      "/order", "/order.html"
+      "/order", "/order.html",
+      "/admin", "/admin.html",
+      "/upload", "/upload.html"
     ]
   },
 

@@ -99,5 +99,24 @@
     function go() { location.href = "/"; }
   }
 
+  // The same menu on every staff page.
+  var LINKS = [
+    ["/staff", "Portal"], ["/orders", "Orders"], ["/order?staff=1", "Take an order"],
+    ["/mockup", "Mockups"], ["/admin", "Photos"]
+  ];
+  function paintNav() {
+    var bar = document.querySelector(".top-bar");
+    if (!bar) return;
+    var links = bar.querySelector(".links");
+    if (!links) { links = document.createElement("div"); links.className = "links"; bar.appendChild(links); }
+    var here = location.pathname.replace(/\.html$/, "");
+    links.innerHTML = LINKS.map(function (l) {
+      var on = l[0].split("?")[0] === here;
+      return '<a href="' + l[0] + '"' + (on ? ' style="background:rgba(255,255,255,0.3);"' : "") + ">" + l[1] + "</a>";
+    }).join("") + '<a href="/">Website</a><button type="button" id="eeSignOut">Sign out</button>';
+    document.getElementById("eeSignOut").addEventListener("click", logout);
+  }
+  document.addEventListener("DOMContentLoaded", paintNav);
+
   window.EEStaff = { pw: getPw, api: api, toast: toast, requireLogin: requireLogin, showLogin: showLogin, logout: logout };
 })();

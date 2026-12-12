@@ -12,9 +12,6 @@ window.GALLERY_CONFIG = {
   uploadPreset: "embroidery_uploads",
 
   // Tag applied to every upload. Leave as-is unless you have a reason.
-  tag: "ourwork",
-
-  // Password for the Upload Photos button in the footer.
-  password: "4899"
+  tag: "ourwork"
 
 };

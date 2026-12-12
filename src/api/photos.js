@@ -11,11 +11,14 @@
      CLOUDINARY_CLOUD_NAME  defaults to the one in gallery-config.js
      GALLERY_TAG            defaults to "ourwork"
 
-   The API secret never leaves Cloudflare — the browser only
-   ever sends the admin password.
+   The API secret never leaves Cloudflare. Staff sign in once at /staff
+   (same ADMIN_PASSWORD as everything else) and the browser keeps a cookie.
    ========================================================== */
 
+import { isStaff } from "../lib/auth.js";
+
 const DEFAULT_CLOUD = "kgmzbdgl";
+const sha1 = async (text) => [...new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const DEFAULT_TAG = "ourwork";
 
 function json(body, status) {
@@ -25,19 +28,6 @@ function json(body, status) {
   });
 }
 
-async function digest(algo, text) {
-  const buf = await crypto.subtle.digest(algo, new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-// Compare hashes rather than raw strings so timing doesn't leak the password.
-async function passwordOk(given, expected) {
-  const a = await digest("SHA-256", given || "");
-  const b = await digest("SHA-256", expected);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
 
 export async function onRequestPost({ request, env }) {
   const cloud = env.CLOUDINARY_CLOUD_NAME || DEFAULT_CLOUD;
@@ -49,7 +39,7 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "setup", message: "The admin page isn't set up yet. Add ADMIN_PASSWORD, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the Cloudflare Worker settings." }, 503);
   }
 
-  if (!(await passwordOk(request.headers.get("X-Admin-Password"), env.ADMIN_PASSWORD))) {
+  if (!(await isStaff(request, env))) {
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
     return json({ error: "auth", message: "Wrong password." }, 401);
   }
@@ -78,7 +68,7 @@ export async function onRequestPost({ request, env }) {
 
     const timestamp = Math.floor(Date.now() / 1000);
     // Cloudinary signature: params sorted alphabetically, joined with &, secret appended.
-    const signature = await digest("SHA-1", `invalidate=true&public_id=${id}&timestamp=${timestamp}${secret}`);
+    const signature = await sha1(`invalidate=true&public_id=${id}&timestamp=${timestamp}${secret}`);
     const form = new FormData();
     form.append("public_id", id);
     form.append("invalidate", "true");

@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Staff Home | Everything Embroidered</title>
-<link rel="stylesheet" href="style.css?v=202611112246">
-<link rel="stylesheet" href="staff.css?v=202611112246">
+<link rel="stylesheet" href="style.css?v=202612121236">
+<link rel="stylesheet" href="staff.css?v=202612121236">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -37,10 +37,6 @@
 
 <div class="top-bar">
   <div class="name">Everything <span>Embroidered</span> · Staff</div>
-  <div class="links">
-    <a href="/">Website</a>
-    <button type="button" id="logout">Sign out</button>
-  </div>
 </div>
 
 <div class="page">
@@ -48,40 +44,34 @@
   <p class="intro">Tap one of the big buttons.</p>
 
   <div class="hub">
-    <a href="orders.html" class="main">
+    <a href="/orders" class="main">
       <span class="badge" id="newBadge" hidden></span>
       <div class="ico">📋</div>
       <div class="t">See orders</div>
       <div class="d" id="ordersLine">Everything customers have ordered</div>
     </a>
-    <a href="order.html?staff=1">
+    <a href="/order?staff=1">
       <div class="ico">🛒</div>
       <div class="t">Take an order</div>
       <div class="d">For a customer on the phone or at the counter</div>
     </a>
-    <a href="mockup.html">
+    <a href="/mockup">
       <div class="ico">👕</div>
       <div class="t">Make a mockup</div>
       <div class="d">Show a customer how their design will look</div>
     </a>
-    <a href="upload.html">
+    <a href="/admin">
       <div class="ico">📸</div>
-      <div class="t">Add photos</div>
-      <div class="d">Put new work on the website</div>
-    </a>
-    <a href="admin.html">
-      <div class="ico">🗑️</div>
-      <div class="t">Remove photos</div>
-      <div class="d">Take old pictures off the website</div>
+      <div class="t">Website photos</div>
+      <div class="d">Add new work or remove old pictures</div>
     </a>
   </div>
 </div>
 
-<script src="staff.js?v=202611112246"></script>
+<script src="staff.js?v=202612121236"></script>
 <script>
 (function () {
   "use strict";
-  document.getElementById("logout").addEventListener("click", EEStaff.logout);
   EEStaff.requireLogin(function () {
     EEStaff.api("/api/orders", { action: "list" }).then(function (data) {
       var n = (data.orders || []).filter(function (o) { return o.status === "new"; }).length;

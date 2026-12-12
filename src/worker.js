@@ -23,7 +23,7 @@ const API = {
 
 // Staff-only pages. The server refuses to send them unless this device is
 // signed in. /order opens to everyone once shop-config.js says open: true.
-const STAFF_PAGES = /^\/(staff|orders|mockup|order)(\.html)?\/?$/;
+const STAFF_PAGES = /^\/(staff|orders|mockup|order|admin|upload)(\.html)?\/?$/;
 
 export default {
   async fetch(request, env, ctx) {
