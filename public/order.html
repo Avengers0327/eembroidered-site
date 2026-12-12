@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Shop | Everything Embroidered</title>
-<link rel="stylesheet" href="style.css?v=202612121306">
-<link rel="stylesheet" href="staff.css?v=202612121306">
+<link rel="stylesheet" href="style.css?v=202612121314">
+<link rel="stylesheet" href="staff.css?v=202612121314">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -256,7 +256,7 @@
 
         <div class="opt">
           <div class="opt-label" id="notesLabel">Notes for us <span>(optional)</span></div>
-          <textarea class="notes" id="pNotes" placeholder="Thread colours, exact wording, anything special…"></textarea>
+          <textarea class="notes" id="pNotes" placeholder="Thread colors, exact wording, anything special…"></textarea>
         </div>
 
         <div class="opt">
@@ -384,9 +384,9 @@
   </div>
 </footer>
 
-<script src="gallery-config.js?v=202612121306"></script>
-<script src="staff.js?v=202612121306"></script>
-<script src="designer.js?v=202612121306"></script>
+<script src="gallery-config.js?v=202612121314"></script>
+<script src="staff.js?v=202612121314"></script>
+<script src="designer.js?v=202612121314"></script>
 <script>
 (function () {
   "use strict";
@@ -419,7 +419,7 @@
   }
   function colorByName(n) { return shop.colors.filter(function (c) { return c.name === n; })[0] || shop.colors[0]; }
 
-  // Dye the white photo the chosen colour (multiply keeps every fold and shadow).
+  // Dye the white photo the chosen color (multiply keeps every fold and shadow).
   function tintedSrc(src, hex, cb) {
     var key = src + hex;
     if (tintCache[key]) { cb(tintCache[key]); return; }
@@ -475,7 +475,7 @@
     var card = d.closest(".p-card");
     paintTile(shop.products.filter(function (p) { return p.id === card.getAttribute("data-id"); })[0], colorByName(d.getAttribute("data-color")));
   });
-  // clicking a card opens the product in the colour the shopper picked
+  // clicking a card opens the product in the color the shopper picked
   $("grid").addEventListener("click", function (e) {
     var card = e.target.closest(".p-card");
     if (!card || e.target.closest(".p-dots i")) return;
@@ -494,7 +494,7 @@
     $("qNum").textContent = "1";
     document.title = p.name + " | Everything Embroidered";
 
-    // colour
+    // color
     $("optColor").hidden = !p.shape;
     $("swatches").innerHTML = "";
     shop.colors.forEach(function (c) {

@@ -40,31 +40,83 @@
       { label: "Center",           x: 0.30, y: 0.25, w: 0.40, h: 0.30, fill: 0.9 } ] }
   };
 
-  /* ---------- fonts: a short list that stitches well ---------- */
+  /* ---------- fonts: a library of Google Fonts that read well in thread ---------- */
   var FONTS = [
     { name: "Montserrat", group: "Clean", axes: "ital,wght@0,400;0,700;1,400;1,700" },
     { name: "Oswald", group: "Clean", axes: "wght@400;700" },
+    { name: "Poppins", group: "Clean", axes: "wght@400;700" },
+    { name: "Raleway", group: "Clean", axes: "wght@400;700" },
+    { name: "Lato", group: "Clean", axes: "wght@400;700" },
+    { name: "Open Sans", group: "Clean", axes: "wght@400;700" },
+    { name: "Roboto Condensed", group: "Clean", axes: "wght@400;700" },
+    { name: "Barlow Condensed", group: "Clean", axes: "wght@400;700" },
     { name: "Bebas Neue", group: "Clean" },
     { name: "Anton", group: "Clean" },
+    { name: "Archivo Black", group: "Clean" },
+    { name: "League Gothic", group: "Clean" },
+    { name: "Fjalla One", group: "Clean" },
+    { name: "Teko", group: "Clean", axes: "wght@400;700" },
     { name: "Russo One", group: "Clean" },
+    { name: "Staatliches", group: "Clean" },
+    { name: "Righteous", group: "Clean" },
+    { name: "Fredoka", group: "Clean", axes: "wght@400;700" },
     { name: "Playfair Display", group: "Classic", axes: "ital,wght@0,400;0,700;1,400;1,700" },
     { name: "Roboto Slab", group: "Classic", axes: "wght@400;700" },
+    { name: "Merriweather", group: "Classic", axes: "ital,wght@0,400;0,700;1,400;1,700" },
+    { name: "Lora", group: "Classic", axes: "ital,wght@0,400;0,700;1,400;1,700" },
     { name: "Cinzel", group: "Classic", axes: "wght@400;700" },
+    { name: "Libre Baskerville", group: "Classic", axes: "ital,wght@0,400;0,700;1,400" },
+    { name: "Abril Fatface", group: "Classic" },
     { name: "Alfa Slab One", group: "Classic" },
+    { name: "Bevan", group: "Classic" },
+    { name: "Rye", group: "Classic" },
+    { name: "Special Elite", group: "Classic" },
+    { name: "Old Standard TT", group: "Classic", axes: "ital,wght@0,400;0,700;1,400" },
     { name: "Dancing Script", group: "Script", axes: "wght@400;700" },
     { name: "Great Vibes", group: "Script" },
     { name: "Pacifico", group: "Script" },
     { name: "Satisfy", group: "Script" },
     { name: "Kaushan Script", group: "Script" },
     { name: "Lobster", group: "Script" },
+    { name: "Sacramento", group: "Script" },
+    { name: "Allura", group: "Script" },
+    { name: "Yellowtail", group: "Script" },
+    { name: "Parisienne", group: "Script" },
+    { name: "Courgette", group: "Script" },
+    { name: "Cookie", group: "Script" },
+    { name: "Marck Script", group: "Script" },
+    { name: "Pinyon Script", group: "Script" },
+    { name: "Alex Brush", group: "Script" },
+    { name: "Tangerine", group: "Script", axes: "wght@400;700" },
     { name: "Graduate", group: "Sporty" },
     { name: "Bangers", group: "Sporty" },
     { name: "Black Ops One", group: "Sporty" },
-    { name: "Permanent Marker", group: "Sporty" }
+    { name: "Permanent Marker", group: "Sporty" },
+    { name: "Bungee", group: "Sporty" },
+    { name: "Racing Sans One", group: "Sporty" },
+    { name: "Luckiest Guy", group: "Sporty" },
+    { name: "Chango", group: "Sporty" },
+    { name: "Fugaz One", group: "Sporty" },
+    { name: "Paytone One", group: "Sporty" },
+    { name: "Squada One", group: "Sporty" },
+    { name: "Orbitron", group: "Sporty", axes: "wght@400;700" },
+    { name: "Audiowide", group: "Sporty" },
+    { name: "Press Start 2P", group: "Sporty" },
+    { name: "Fredericka the Great", group: "Sporty" },
+    { name: "Caveat", group: "Handwriting", axes: "wght@400;700" },
+    { name: "Shadows Into Light", group: "Handwriting" },
+    { name: "Indie Flower", group: "Handwriting" },
+    { name: "Patrick Hand", group: "Handwriting" },
+    { name: "Gloria Hallelujah", group: "Handwriting" },
+    { name: "Rock Salt", group: "Handwriting" },
+    { name: "Amatic SC", group: "Handwriting", axes: "wght@400;700" },
+    { name: "Homemade Apple", group: "Handwriting" },
+    { name: "Covered By Your Grace", group: "Handwriting" },
+    { name: "Bubblegum Sans", group: "Handwriting" }
   ];
   var customFonts = [];
 
-  // A few common thread colours for one-tap picking.
+  // A few common thread colors for one-tap picking.
   var THREADS = ["#FFFFFF", "#25282A", "#1F2A44", "#D50032", "#FFB81C", "#1D4F91", "#213D30", "#97999B", "#C5A572", "#E31C79"];
 
   /* ---------- styles ---------- */
@@ -104,6 +156,7 @@
     ".eed-seg{display:flex;border:2px solid #D9CFBD;border-radius:10px;overflow:hidden}" +
     ".eed-seg button{flex:1;background:#fff;border:none;padding:10px 6px;font-size:1rem;cursor:pointer;color:#1C2B3A;font-family:Georgia,serif}" +
     ".eed-seg button+button{border-left:2px solid #D9CFBD}" +
+    ".eed-seg button svg{display:block;margin:0 auto}" +
     ".eed-seg button.on{background:#1C2B3A;color:#fff}" +
     ".eed-range{display:flex;align-items:center;gap:10px}" +
     ".eed-range input{flex:1;accent-color:#C1613D}" +
@@ -172,6 +225,7 @@
     if (p.ready) done(); else p.waiting.push(done);
   }
 
+var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="4" x2="16" y2="4"/><line x1="3" y1="8" x2="11" y2="8"/><line x1="3" y1="12" x2="16" y2="12"/><line x1="3" y1="16" x2="9" y2="16"/></svg>', center: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="4" x2="17" y2="4"/><line x1="6" y1="8" x2="14" y2="8"/><line x1="3" y1="12" x2="17" y2="12"/><line x1="7" y1="16" x2="13" y2="16"/></svg>', right: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="4" x2="17" y2="4"/><line x1="8" y1="8" x2="17" y2="8"/><line x1="3" y1="12" x2="17" y2="12"/><line x1="10" y1="16" x2="17" y2="16"/></svg>' };
   var nextId = 1;
 
   /* =============================================================== */
@@ -221,7 +275,7 @@
     var boxAdd = el("div", "eed-box");
     boxAdd.innerHTML = '<h4>Add to your design</h4><div class="eed-two">' +
       '<button type="button" class="eed-btn primary" data-add="img">📁 Logo or picture</button>' +
-      '<button type="button" class="eed-btn primary" data-add="text">T&nbsp; Words</button></div>' +
+      '<button type="button" class="eed-btn primary" data-add="text"><span style="font-family:Georgia,serif;font-weight:700;font-size:1.15em">T</span>&nbsp; Words</button></div>' +
       '<p class="eed-sub">Or drag a picture from your computer onto the preview.</p><div class="eed-msg"></div>';
     var picker = el("input"); picker.type = "file"; picker.accept = "image/*"; picker.hidden = true;
     boxAdd.appendChild(picker);
@@ -642,8 +696,8 @@
     function colorRow(current, name) {
       return '<div class="eed-colors" data-colors="' + name + '">' +
         THREADS.map(function (c) { return '<button type="button" class="eed-dot' + (c === current ? " on" : "") + '" data-c="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join("") +
-        '<label class="eed-pick" title="Pick any colour"><input type="color" value="' + current + '" data-picker="' + name + '"></label>' +
-        '<input type="text" class="eed-hex" value="' + current + '" data-hex="' + name + '" maxlength="7" aria-label="Colour code"></div>';
+        '<label class="eed-pick" title="Pick any color"><input type="color" value="' + current + '" data-picker="' + name + '"></label>' +
+        '<input type="text" class="eed-hex" value="' + current + '" data-hex="' + name + '" maxlength="7" aria-label="Color code"></div>';
     }
 
     function range(label, key, min, max, step, val, fmt) {
@@ -668,19 +722,19 @@
       boxEdit.innerHTML = '<h4>Words</h4>' +
         '<div class="eed-field"><label>Text</label><textarea data-k="text" rows="2">' + esc(l.text) + "</textarea></div>" +
         '<div class="eed-field"><label>Font</label><select data-k="font" style="font-family:\'' + esc(l.font) + '\'">' + fontOptions(l.font) + "</select></div>" +
-        '<div class="eed-field"><label>Colour</label>' + colorRow(l.color, "color") + "</div>" +
-        '<div class="eed-field"><label>Style</label><div class="eed-two">' +
+        '<div class="eed-field"><label>Color</label>' + colorRow(l.color, "color") + "</div>" +
+        '<div class="eed-field"><label>Style and alignment</label><div class="eed-two">' +
           '<div class="eed-seg"><button type="button" data-t="bold" class="' + (l.bold ? "on" : "") + '"><b>B</b></button><button type="button" data-t="italic" class="' + (l.italic ? "on" : "") + '"><i>I</i></button></div>' +
           '<div class="eed-seg">' + ["left", "center", "right"].map(function (a) {
-            return '<button type="button" data-align="' + a + '" class="' + (l.align === a ? "on" : "") + '" title="Align ' + a + '">' + (a === "left" ? "⇤" : a === "center" ? "↔" : "⇥") + "</button>";
+            return '<button type="button" data-align="' + a + '" class="' + (l.align === a ? "on" : "") + '" title="Align text ' + a + '" aria-label="Align text ' + a + '">' + ALIGN_ICONS[a] + "</button>";
           }).join("") + "</div></div></div>" +
         range("Size", "size", 8, 160, 1, Math.round(l.size), function (v) { return v; }) +
-        range("Letter spacing", "spacing", -5, 30, 0.5, l.spacing, function (v) { return v; }) +
-        range("Line spacing", "lineHeight", 0.8, 2, 0.05, l.lineHeight, function (v) { return Number(v).toFixed(2); }) +
-        range("Outline", "strokeW", 0, 8, 0.5, l.strokeW, function (v) { return Number(v) ? v : "off"; }) +
-        '<div class="eed-field" data-outline' + (l.strokeW > 0 ? "" : ' hidden') + '><label>Outline colour</label>' + colorRow(l.stroke, "stroke") + "</div>" +
-        '<details class="eed-adv"><summary>Advanced: use another font</summary>' +
-          '<div class="eed-field"><label>Any Google Font, by name</label><div class="eed-inline"><input type="text" data-gfont placeholder="e.g. Yellowtail"><button type="button" class="eed-btn" data-act="gfont">Load</button></div></div>' +
+        '<details class="eed-adv"><summary>Advanced</summary>' +
+          range("Letter spacing", "spacing", -5, 30, 0.5, l.spacing, function (v) { return v; }) +
+          range("Line spacing", "lineHeight", 0.8, 2, 0.05, l.lineHeight, function (v) { return Number(v).toFixed(2); }) +
+          range("Outline", "strokeW", 0, 8, 0.5, l.strokeW, function (v) { return Number(v) ? v : "off"; }) +
+          '<div class="eed-field" data-outline' + (l.strokeW > 0 ? "" : ' hidden') + '><label>Outline color</label>' + colorRow(l.stroke, "stroke") + "</div>" +
+          '<div class="eed-field"><label>Use another font: any Google Font, by name</label><div class="eed-inline"><input type="text" data-gfont placeholder="e.g. Yellowtail"><button type="button" class="eed-btn" data-act="gfont">Load</button></div></div>' +
           '<div class="eed-field"><label>Or upload a font file (.ttf, .otf, .woff)</label><input type="file" data-ffile accept=".ttf,.otf,.woff,.woff2"></div>' +
           '<div class="eed-msg" data-fmsg></div></details>';
     }

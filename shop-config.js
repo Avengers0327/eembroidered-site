@@ -18,14 +18,14 @@ export default {
   // Shown on the confirmation screen and the order page.
   payNote: "No payment now. We'll call or text to confirm your price, and you pay in store at pickup.",
 
-  // The colours shown as dots on the shop's main page (names must match
-  // the list below). The product page and mockup tool offer every colour.
+  // The colors shown as dots on the shop's main page (names must match
+  // the list below). The product page and mockup tool offer every color.
   frontColors: ["White", "Black", "Red", "Navy", "Forest Green", "Sport Grey"],
 
   sizes: ["Youth S", "Youth M", "Youth L", "S", "M", "L", "XL", "2XL", "3XL"],
 
-  // Gildan's own colour names. Hex values are converted from the Pantone
-  // match Gildan publishes for each colour (Gildan 5000 / 18500 spec sheets).
+  // Gildan's own color names. Hex values are converted from the Pantone
+  // match Gildan publishes for each color (Gildan 5000 / 18500 spec sheets).
   // Screens vary, so check a real swatch card before promising an exact match.
   colors: [
     { name: "White",          hex: "#FFFFFF" },
@@ -57,7 +57,7 @@ export default {
 
   // shape: which photo the designer shows (null = no live preview, the
   // customer just describes it). image: photo used when there is no shape.
-  // defaultColor: the colour shown first in the shop (must be one of frontColors). sized: asks for a size. blurb: the short description on the product page.
+  // defaultColor: the color shown first in the shop (must be one of frontColors). sized: asks for a size. blurb: the short description on the product page.
   products: [
     { id: "tshirt", defaultColor: "Navy",  name: "Custom T-Shirt", from: 25, shape: "tshirt", sized: true,
       blurb: "A classic tee with your logo, name or design. Add it below and see it on the shirt before you order." },
@@ -73,7 +73,7 @@ export default {
       blurb: "A towel or blanket with a name, monogram or design." },
     { id: "stocking", name: "Personalized Christmas Stocking", from: 20, shape: null, sized: false,
       image: "/images_fallback/stockings1.jpg",
-      blurb: "A Christmas stocking with a name on it. Tell us the names and colours you'd like." },
+      blurb: "A Christmas stocking with a name on it. Tell us the names and colors you'd like." },
     { id: "own",     name: "Bring Your Own Item", from: 20, shape: null, sized: false,
       image: "/images_fallback/monogram.jpg",
       blurb: "Already have the item? Bring it to the shop and we'll customize it. Tell us what it is and what you'd like on it." },

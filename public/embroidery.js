@@ -3,14 +3,14 @@
    embroidery file (Tajima format, read by almost every machine
    and embroidery program).
 
-   This is automatic digitizing: every colour area becomes a
+   This is automatic digitizing: every color area becomes a
    tatami fill. It's a quick starting point, not a hand-digitized
    file. Always open it in your embroidery software and check it
    (density, underlay, small lettering) before sewing.
 
    var r = EEEmbroidery.toDST(canvas, mmPerPixel, "NAME");
    r.blob   -> the .dst file
-   r.colors -> thread colours in sewing order ["#1F2A44", ...]
+   r.colors -> thread colors in sewing order ["#1F2A44", ...]
    r.stitches, r.widthMm, r.heightMm
    ========================================================== */
 (function () {
@@ -18,9 +18,9 @@
 
   var MAX_COLORS = 8;
 
-  /* ---------- 1. group the picture's colours into a few threads ---------- */
-  // Only "inside" pixels vote for thread colours: soft edges where two
-  // colours blend would otherwise each become an extra thread.
+  /* ---------- 1. group the picture's colors into a few threads ---------- */
+  // Only "inside" pixels vote for thread colors: soft edges where two
+  // colors blend would otherwise each become an extra thread.
   function palette(px, n, W) {
     var counts = {};
     function same(i, j) {
@@ -50,7 +50,7 @@
       } else centers.push({ r: c[0], g: c[1], b: c[2], n: cnt });
     });
     var total = centers.reduce(function (s, m) { return s + m.n; }, 0);
-    // drop specks of colour that cover almost nothing
+    // drop specks of color that cover almost nothing
     return centers.filter(function (m) { return m.n / total > 0.01; });
   }
 

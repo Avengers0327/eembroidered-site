@@ -185,7 +185,7 @@ The site runs as a Cloudflare **Worker** with static assets:
 | `public/` | The website itself (pages, images, styles, scripts). Served as-is. |
 | `src/worker.js` | The Worker: staff-page lock and the `/api/*` routes |
 | `src/api/`, `src/lib/` | Orders, staff sign-in, photo admin |
-| `shop-config.js` | Products, prices, colours, and the open/closed switch (server side) |
+| `shop-config.js` | Products, prices, colors, and the open/closed switch (server side) |
 | `wrangler.jsonc` | Cloudflare settings (assets folder, KV storage for orders) |
 
 ### Create the project (one time)
@@ -235,4 +235,4 @@ Orders are stored in the `ORDERS` KV storage. Each new order also emails the sho
 
 Open `shop-config.js`, change `open: false` to `open: true`, and push. Until then only signed-in staff can use `/order`; everyone else sees "coming soon". When it's open, an "Order Online" link appears in the top menu automatically.
 
-Prices, products, colours and sizes are all in `shop-config.js` too.
+Prices, products, colors and sizes are all in `shop-config.js` too.

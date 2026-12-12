@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Orders | Everything Embroidered</title>
-<link rel="stylesheet" href="style.css?v=202612121306">
-<link rel="stylesheet" href="staff.css?v=202612121306">
+<link rel="stylesheet" href="style.css?v=202612121314">
+<link rel="stylesheet" href="staff.css?v=202612121314">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -124,7 +124,7 @@
   <div id="list"></div>
 </div>
 
-<script src="staff.js?v=202612121306"></script>
+<script src="staff.js?v=202612121314"></script>
 <script>
 (function () {
   "use strict";
@@ -141,7 +141,7 @@
     ready:  { to: "done",   label: "📦 Customer picked it up", cls: "navy" }
   };
   var BACK = { making: "new", ready: "making", done: "ready", cancelled: "new" };
-  var NAMES = { new: "New", making: "Being made", ready: "Ready for pickup", done: "Finished", cancelled: "Cancelled" };
+  var NAMES = { new: "New", making: "Being made", ready: "Ready for pickup", done: "Finished", cancelled: "Canceled" };
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -207,7 +207,7 @@
 
       '<div class="staff-fields">' +
         '<div class="field"><label>Staff notes <span class="hint">(only staff see this)</span></label>' +
-          '<textarea data-f="staffNote" placeholder="Thread colours, who is making it, anything to remember…">' + esc(o.staffNote) + "</textarea></div>" +
+          '<textarea data-f="staffNote" placeholder="Thread colors, who is making it, anything to remember…">' + esc(o.staffNote) + "</textarea></div>" +
         '<div class="field"><label>Price quoted</label>' +
           '<input type="text" data-f="price" inputmode="decimal" placeholder="$" value="' + esc(o.price || "") + '"></div>' +
       "</div>" +
