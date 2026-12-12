@@ -25,7 +25,7 @@ No database. No server to patch at 2am. No "your subscription is about to renew"
 - Plain HTML, CSS, and vanilla JS — no framework, no build step, no `node_modules` folder eating your hard drive
 - [Cloudinary](https://cloudinary.com) for photo hosting and the live gallery feed
 - [Formspree](https://formspree.io) for the contact form, because reinventing email is a bad Tuesday
-- Hosted on [Cloudflare Pages](https://pages.cloudflare.com) / [Netlify](https://netlify.com) — pick one, both are free, both are great
+- Hosted on [Cloudflare Workers](https://workers.cloudflare.com) with static assets (free plan is plenty). Setup is in SETUP.md
 
 ## 💸 What it costs to run
 
@@ -35,7 +35,7 @@ No database. No server to patch at 2am. No "your subscription is about to renew"
 
 1. Fill in `gallery-config.js` with your Cloudinary details (see `SETUP.md`)
 2. Drop your Formspree form ID into `contact.html`
-3. Drag the whole folder onto Netlify, or push it to Cloudflare Pages
+3. Push it to GitHub; Cloudflare deploys it (see SETUP.md)
 4. Done. Tell your grandma she can start uploading photos.
 
 ## 📁 What's in here

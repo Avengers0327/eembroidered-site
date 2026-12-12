@@ -176,23 +176,42 @@ bottom of the page — no reload, no redirect, they just stay right where they
 are.
 ---
 
+## Hosting: Cloudflare Workers
+
+The site runs as a Cloudflare **Worker** with static assets:
+
+| Folder / file | What it is |
+|---|---|
+| `public/` | The website itself (pages, images, styles, scripts). Served as-is. |
+| `src/worker.js` | The Worker: staff-page lock and the `/api/*` routes |
+| `src/api/`, `src/lib/` | Orders, staff sign-in, photo admin |
+| `shop-config.js` | Products, prices, colours, and the open/closed switch (server side) |
+| `wrangler.jsonc` | Cloudflare settings (assets folder, KV storage for orders) |
+
+### Create the project (one time)
+
+1. Cloudflare → **Workers & Pages → Create application → From Git repository → Continue with GitHub**, pick `eembroidered-site`.
+2. Leave **Build command** blank. Deploy command: `npx wrangler deploy`. Preview command: `npx wrangler versions upload`.
+3. Deploy. The first deploy creates the `ORDERS` KV storage automatically.
+4. **Settings → Variables and Secrets** → add these as **Secret**:
+   - `ADMIN_PASSWORD`: the staff password (make it long)
+   - `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`: Cloudinary → Settings → API Keys
+5. **Settings → Domains & Routes → Add → Custom domain** → `eembroidered.com` (the domain must be on this Cloudflare account). Add `www.eembroidered.com` as well; the Worker redirects it to the main address.
+6. Trigger one more deploy so the secrets are picked up.
+
+Every push to `main` deploys automatically.
+
+### Test on your computer
+
+    npx wrangler dev
+
+with a `.dev.vars` file in the project folder containing `ADMIN_PASSWORD=anything` and `NOTIFY_FORM_URL=off`. Then open http://localhost:8787 (the address it prints).
+
+---
+
 ## Admin page (delete photos)
 
-`/admin` lets staff log in, add photos, and delete photos from the Our Work page.
-Deleting needs Cloudinary's secret key, so it runs through a small Cloudflare
-Pages Function (`functions/api/photos.js`). The secret stays on Cloudflare,
-never in the browser.
-
-One-time setup: Cloudflare dashboard → Workers & Pages → **eembroidered** →
-**Settings → Variables and Secrets** → add these for **Production**, type **Secret**:
-
-| Name | Value |
-|---|---|
-| `ADMIN_PASSWORD` | the admin password (make it long) |
-| `CLOUDINARY_API_KEY` | Cloudinary → Settings → API Keys |
-| `CLOUDINARY_API_SECRET` | same place |
-
-Then **Deployments → Retry deployment** on the latest one so it picks them up.
+`/admin` lets staff add and delete photos from the Our Work page. Deleting needs Cloudinary's secret key, so it runs through the Worker (`src/api/photos.js`). The secret stays on Cloudflare, never in the browser. Set `ADMIN_PASSWORD`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` as described above.
 
 ---
 
@@ -202,34 +221,13 @@ Then **Deployments → Retry deployment** on the latest one so it picks them up.
 |---|---|
 | `/staff` | Staff home: big buttons for everything below |
 | `/orders` | Staff order board: New → Being made → Ready for pickup → Finished |
-| `/order` | Customer order page (staff-only until you open it) |
+| `/order` | Customer shop (staff-only until you open it) |
 | `/mockup` | Staff mockup tool: drag a logo onto a shirt, save or send the picture |
 
-### One-time setup in Cloudflare
+Orders are stored in the `ORDERS` KV storage. Each new order also emails the shop through the Contact page's Formspree form; to turn that off add a variable `NOTIFY_FORM_URL` with the value `off`.
 
-Orders are stored in a Cloudflare KV namespace (free).
+### Opening the shop to the public
 
-1. Cloudflare dashboard → **Storage & Databases → KV → Create** → name it `ee-orders`.
-2. **Workers & Pages → eembroidered → Settings → Bindings → Add → KV namespace**
-   - Variable name: `ORDERS` (exactly)
-   - Namespace: `ee-orders`
-3. Same Settings page → **Variables and Secrets**: make sure `ADMIN_PASSWORD` is set
-   (the same one the photo admin page uses). This is the staff password.
-4. **Deployments → Retry deployment** on the latest one.
-
-Each new order also emails the shop through the same Formspree form the Contact
-page uses. To turn that off, add a variable `NOTIFY_FORM_URL` with the value `off`.
-
-### Opening the order page to the public
-
-Open `shop-config.js`, change `open: false` to `open: true`, and push.
-Until then only signed-in staff can use `/order`; everyone else sees "coming soon".
-When you open it, add a link to `/order` in the site menu.
+Open `shop-config.js`, change `open: false` to `open: true`, and push. Until then only signed-in staff can use `/order`; everyone else sees "coming soon". When it's open, an "Order Online" link appears in the top menu automatically.
 
 Prices, products, colours and sizes are all in `shop-config.js` too.
-
-### Testing on your own computer
-
-    npx wrangler pages dev . --kv ORDERS
-
-with a `.dev.vars` file containing `ADMIN_PASSWORD=anything` and `NOTIFY_FORM_URL=off`.

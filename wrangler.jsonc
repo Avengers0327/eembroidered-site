@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "eembroidered-site",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "keep_vars": true,
+
+  // The website itself: everything in public/ is served as static files.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // Only these paths run the Worker (everything else is plain static hosting).
+    "run_worker_first": [
+      "/api/*",
+      "/staff", "/staff.html",
+      "/orders", "/orders.html",
+      "/mockup", "/mockup.html",
+      "/order", "/order.html"
+    ]
+  },
+
+  // Where online orders are stored. Cloudflare creates this namespace the
+  // first time the project deploys. Orders live here between deploys.
+  "kv_namespaces": [
+    { "binding": "ORDERS" }
+  ]
+}

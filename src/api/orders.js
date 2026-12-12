@@ -10,7 +10,7 @@
                       new order ("off" disables it)
    ========================================================== */
 import shop from "../../shop-config.js";
-import { isStaff } from "../../lib/auth.js";
+import { isStaff } from "../lib/auth.js";
 
 const STATUSES = ["new", "making", "ready", "done", "cancelled"];
 const DEFAULT_NOTIFY = "https://formspree.io/f/xpqvvwnz";

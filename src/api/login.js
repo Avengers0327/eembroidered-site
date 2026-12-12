@@ -1,6 +1,6 @@
 // POST /api/login  { password }  → signs this device in (sets a cookie)
 // POST /api/login  { logout: true } → signs it out
-import { passwordOk, loginCookie, logoutCookie } from "../../lib/auth.js";
+import { passwordOk, loginCookie, logoutCookie } from "../lib/auth.js";
 
 function json(body, status, cookie) {
   const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
