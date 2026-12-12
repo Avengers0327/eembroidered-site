@@ -1,4 +1,4 @@
-/* Staff sign-in shared by the Pages Functions.
+/* Staff sign-in shared by the Worker.
    A signed-in device carries an HttpOnly cookie holding an HMAC of the
    staff password, so changing ADMIN_PASSWORD signs every device out.
    No secrets live in this file. */

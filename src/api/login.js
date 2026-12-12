@@ -15,7 +15,7 @@ export async function onRequestPost({ request, env }) {
   if (body.logout) return json({ ok: true }, 200, logoutCookie);
 
   if (!env.ADMIN_PASSWORD) {
-    return json({ error: "setup", message: "Staff sign-in isn't set up yet. Add ADMIN_PASSWORD in Cloudflare Pages settings (see SETUP.md)." }, 503);
+    return json({ error: "setup", message: "Staff sign-in isn't set up yet. Add ADMIN_PASSWORD in the Cloudflare Worker settings (see SETUP.md)." }, 503);
   }
   if (!(await passwordOk(body.password, env))) {
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing

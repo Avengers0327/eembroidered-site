@@ -1,8 +1,8 @@
 /* ==========================================================
-   Cloudflare Pages Function — /api/photos
+   Cloudflare Worker route — /api/photos
    Lets the admin page list and delete gallery photos.
 
-   Needs these environment variables in Cloudflare Pages
+   Needs these environment variables in the Cloudflare Worker settings
    (Settings → Variables and Secrets, set as "Secret"):
      ADMIN_PASSWORD         password for the admin page
      CLOUDINARY_API_KEY     Cloudinary → Settings → API Keys
@@ -46,7 +46,7 @@ export async function onRequestPost({ request, env }) {
   const secret = env.CLOUDINARY_API_SECRET;
 
   if (!env.ADMIN_PASSWORD || !key || !secret) {
-    return json({ error: "setup", message: "The admin page isn't set up yet. Add ADMIN_PASSWORD, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in Cloudflare Pages settings." }, 503);
+    return json({ error: "setup", message: "The admin page isn't set up yet. Add ADMIN_PASSWORD, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the Cloudflare Worker settings." }, 503);
   }
 
   if (!(await passwordOk(request.headers.get("X-Admin-Password"), env.ADMIN_PASSWORD))) {

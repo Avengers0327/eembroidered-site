@@ -1,8 +1,8 @@
 /* ==========================================================
-   Cloudflare Pages Function — /api/orders
+   Cloudflare Worker route — /api/orders
    Saves customer orders and lets staff track them.
 
-   Needs in Cloudflare Pages settings:
+   Needs in the Cloudflare Worker settings:
      ORDERS           KV namespace binding (Settings → Bindings)
      ADMIN_PASSWORD   the same staff password the admin page uses
    Optional:
@@ -97,7 +97,7 @@ export async function onRequestPost(context) {
   const { request, env } = context;
   const kv = env.ORDERS;
   if (!kv || !env.ADMIN_PASSWORD) {
-    return json({ error: "setup", message: "Online orders aren't set up yet. Add the ORDERS storage and ADMIN_PASSWORD in Cloudflare Pages settings (see SETUP.md)." }, 503);
+    return json({ error: "setup", message: "Online orders aren't set up yet. Add the ORDERS storage and ADMIN_PASSWORD in the Cloudflare Worker settings (see SETUP.md)." }, 503);
   }
 
   let body;
