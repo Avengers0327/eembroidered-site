@@ -14,6 +14,22 @@
   "use strict";
 
   var W = 600, H = 680, SCALE = 2;
+  // the version stamp on this script, reused for the 3D viewer it loads later
+  var VER = (function () { var c = document.currentScript; var m = c && /[?&]v=(\w+)/.exec(c.src); return m ? m[1] : ""; })();
+  // items with a 3D model (the rest show the flat picture with a front/back flip)
+  var THREE_D = ["tshirt", "hoodie", "hat", "tote", "towel"];
+  // 3D only on computers likely to run it smoothly: a mouse or trackpad,
+  // WebGL2, 4+ cores and 4+ GB memory. Add ?no3d=1 to any page to turn it off.
+  var CAN_3D = (function () {
+    try {
+      if (/[?&]no3d=1/.test(location.search)) return false;
+      if (!window.matchMedia || !matchMedia("(pointer: fine)").matches) return false;
+      if ((navigator.hardwareConcurrency || 4) < 4) return false;
+      if (navigator.deviceMemory && navigator.deviceMemory < 4) return false;
+      var c = document.createElement("canvas");
+      return !!c.getContext("webgl2");
+    } catch (e) { return false; }
+  })();
   var SEL = "#7D2AE8", GUIDE = "#FF3BD4", WARN = "#D93025";
 
   /* ---------- the products ----------
@@ -24,17 +40,28 @@
     tshirt: { src: "/mockups/tshirt.webp", widthIn: 36, zones: [
       { label: "Left chest",   x: 0.575, y: 0.215, w: 0.115, h: 0.10, fill: 0.85 },
       { label: "Center chest", x: 0.35,  y: 0.21,  w: 0.30, h: 0.20, fill: 0.9 },
-      { label: "Full front",   x: 0.31,  y: 0.21,  w: 0.38, h: 0.48, fill: 0.9 } ] },
+      { label: "Full front",   x: 0.31,  y: 0.21,  w: 0.38, h: 0.48, fill: 0.9 } ],
+      back: { src: "/mockups/tshirt-back.webp", zones: [
+        { label: "Upper back", x: 0.34, y: 0.12, w: 0.32, h: 0.09, fill: 0.9 },
+        { label: "Full back",  x: 0.31, y: 0.15, w: 0.38, h: 0.50, fill: 0.9 } ] } },
     polo: { src: "/mockups/polo.webp", widthIn: 36, zones: [
       { label: "Left chest",  x: 0.58, y: 0.25, w: 0.115, h: 0.10, fill: 0.85 },
-      { label: "Right chest", x: 0.305, y: 0.25, w: 0.115, h: 0.10, fill: 0.85 } ] },
+      { label: "Right chest", x: 0.305, y: 0.25, w: 0.115, h: 0.10, fill: 0.85 } ],
+      back: { src: "/mockups/polo-back.webp", zones: [
+        { label: "Upper back", x: 0.35, y: 0.14, w: 0.30, h: 0.09, fill: 0.9 },
+        { label: "Full back",  x: 0.32, y: 0.18, w: 0.36, h: 0.42, fill: 0.9 } ] } },
     hoodie: { src: "/mockups/hoodie.webp", widthIn: 33, zones: [
       { label: "Left chest",   x: 0.58, y: 0.22, w: 0.125, h: 0.11, fill: 0.85 },
-      { label: "Center chest", x: 0.32,  y: 0.22, w: 0.36, h: 0.36, fill: 0.9 } ] },
+      { label: "Center chest", x: 0.32,  y: 0.22, w: 0.36, h: 0.36, fill: 0.9 } ],
+      back: { src: "/mockups/hoodie-back.webp", zones: [
+        { label: "Upper back", x: 0.34, y: 0.27, w: 0.32, h: 0.08, fill: 0.9 },
+        { label: "Full back",  x: 0.30, y: 0.29, w: 0.40, h: 0.40, fill: 0.9 } ] } },
     hat: { src: "/mockups/hat.webp", widthIn: 9.5, zones: [
       { label: "Front", x: 0.30, y: 0.20, w: 0.40, h: 0.26, fill: 0.9 } ] },
     tote: { src: "/mockups/tote.webp", widthIn: 16.5, zones: [
-      { label: "Center", x: 0.22, y: 0.42, w: 0.56, h: 0.44, fill: 0.9 } ] },
+      { label: "Center", x: 0.22, y: 0.42, w: 0.56, h: 0.44, fill: 0.9 } ],
+      back: { src: "/mockups/tote.webp", zones: [
+        { label: "Center", x: 0.22, y: 0.42, w: 0.56, h: 0.44, fill: 0.9 } ] } },
     towel: { src: "/mockups/towel.webp", widthIn: 30, zones: [
       { label: "Top center", x: 0.30, y: 0.18, w: 0.40, h: 0.28, fill: 0.9 },
       { label: "Woven band", x: 0.25, y: 0.64, w: 0.50, h: 0.085, fill: 0.85 } ] }
@@ -124,9 +151,27 @@
     ".eed-stage{position:relative;background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(28,43,58,.08);padding:10px;user-select:none;-webkit-user-select:none}" +
     ".eed-stage canvas{width:100%;height:auto;display:block;border-radius:12px;touch-action:pan-y}" +
     ".eed-stage.drop{outline:4px dashed #C1613D;outline-offset:-4px}" +
-    ".eed-top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 4px 8px}" +
+    ".eed-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:2px 4px 8px}" +
     ".eed-top .eed-mini{font-family:'Inter',sans-serif;font-size:.9rem;font-weight:600;border:1.5px solid #D9CFBD;background:#fff;color:#1C2B3A;border-radius:999px;padding:6px 14px;cursor:pointer}" +
     ".eed-top .eed-mini:disabled{opacity:.35;cursor:default}" +
+    ".eed-sides{display:flex;border:1.5px solid #D9CFBD;border-radius:999px;overflow:hidden;font-family:'Inter',sans-serif}" +
+    ".eed-sides button{border:none;background:#fff;color:#1C2B3A;font-weight:600;font-size:.9rem;padding:6px 14px;cursor:pointer}" +
+    ".eed-sides button.on{background:#1C2B3A;color:#fff}" +
+    ".eed-sides[hidden]{display:none}" +
+    ".eed-stage canvas{transition:transform .17s ease-in}" +
+    ".eed-stage canvas.flip-out{transform:perspective(900px) rotateY(90deg)}" +
+    ".eed-stage canvas.flip-in{transform:perspective(900px) rotateY(-90deg);transition:none}" +
+    ".eed-3dbtn{font-family:'Inter',sans-serif;font-size:.9rem;font-weight:700;border:none;background:#C1613D;color:#fff;border-radius:999px;padding:7px 14px;cursor:pointer}" +
+    ".eed-3dbtn:hover{background:#A64F31}" +
+    ".eed-3dbtn[hidden]{display:none}" +
+    ".eed-3d{position:absolute;z-index:6;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#FBF9F5 0%,#E4DDD0 100%);cursor:grab}" +
+    ".eed-3d:active{cursor:grabbing}" +
+    ".eed-3d canvas{display:block;width:100%!important;height:100%!important;border-radius:0}" +
+    ".eed-3dbar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;background:rgba(28,43,58,.88);padding:5px;border-radius:999px;font-family:'Inter',sans-serif}" +
+    ".eed-3dbar button{border:none;background:none;color:#fff;font-weight:600;font-size:.9rem;padding:7px 13px;border-radius:999px;cursor:pointer;white-space:nowrap}" +
+    ".eed-3dbar button:hover{background:rgba(255,255,255,.16)}" +
+    ".eed-3dbar button.done{background:#C1613D}" +
+    ".eed-3dmsg{position:absolute;top:12px;left:0;right:0;text-align:center;font:600 .9rem 'Inter',sans-serif;color:#57534A;pointer-events:none}" +
     ".eed-size{font-size:.88rem;color:#57534A;font-family:'Inter',sans-serif}" +
     ".eed-tip{text-align:center;color:#57534A;font-size:.95rem;margin:10px 4px 4px;font-family:'Inter',sans-serif}" +
     ".eed-tip.warn{color:" + WARN + ";font-weight:600}" +
@@ -240,6 +285,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     var imgs = {};                 // image layer id -> { img, file, knocked }
     var selected = null;
     var zoneIdx = 0, zoneChosen = false;
+    var side = "front", other = { layers: [], zoneIdx: 0, zoneChosen: false }; // "other" = the side not on screen
     var history = [], hIndex = -1;
     var lastFont = FONTS[0].name, lastColor = null;
 
@@ -252,7 +298,12 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     var sizeNote = el("span", "eed-size");
     var tl = el("div"); tl.style.display = "flex"; tl.style.gap = "6px";
     tl.appendChild(undoBtn); tl.appendChild(redoBtn);
-    top.appendChild(tl); top.appendChild(sizeNote);
+    var sidesEl = el("div", "eed-sides");
+    sidesEl.innerHTML = '<button type="button" data-side="front" class="on">Front</button><button type="button" data-side="back">Back</button>';
+    var btn3d = el("button", "eed-3dbtn", "🔄 3D view");
+    btn3d.type = "button"; btn3d.hidden = true;
+    btn3d.title = "Spin the item around to see it from every side";
+    top.appendChild(tl); top.appendChild(sidesEl); top.appendChild(btn3d); top.appendChild(sizeNote);
     var canvas = el("canvas");
     canvas.width = W * SCALE; canvas.height = H * SCALE;
     canvas.setAttribute("aria-label", "Design preview");
@@ -295,7 +346,10 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     else root.appendChild(panel);
 
     /* ---------- geometry ---------- */
-    function shape() { return SHAPES[shapeName]; }
+    function item() { return SHAPES[shapeName]; }
+    // the face on screen: the front, or the back photo + back zones
+    function faceOf(sd) { var s = SHAPES[shapeName]; return sd === "back" && s.back ? { src: s.back.src, zones: s.back.zones, widthIn: s.widthIn } : s; }
+    function shape() { return faceOf(side); }
     function photo() { var p = photos[shape().src]; return p && p.ready ? p.img : null; }
     function frame() {
       var img = photo(), pad = 26;
@@ -361,7 +415,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
 
     /* ---------- drawing the item ---------- */
     function paintTinted() {
-      var key = shapeName + color;
+      var key = shape().src + color;
       if (tintedKey === key) return;
       var img = photo(), f = frame(), x = tinted.x;
       x.globalCompositeOperation = "source-over";
@@ -524,6 +578,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       paintTop();
       if (!forExport) placeFloat();
       if (root._onchange) root._onchange();
+      if (v3d && !forExport) refresh3d();
     }
 
     function handlePoints(l) {
@@ -578,7 +633,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
 
     /* ---------- history (undo / redo) ---------- */
     function snapshot() {
-      return JSON.stringify({ layers: layers, sel: selected ? selected.id : null, zone: zoneIdx, chosen: zoneChosen });
+      return JSON.stringify({ layers: layers, sel: selected ? selected.id : null, zone: zoneIdx, chosen: zoneChosen, side: side, other: other });
     }
     function commit() {
       var s = snapshot();
@@ -595,6 +650,8 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       var o = JSON.parse(s);
       layers = o.layers;
       zoneIdx = o.zone; zoneChosen = o.chosen;
+      if (o.other) other = o.other;
+      if (o.side && o.side !== side) { side = o.side; paintSides(); paintZones(); }
       selected = layers.filter(function (l) { return l.id === o.sel; })[0] || null;
       paintEdit(); draw();
     }
@@ -1000,7 +1057,138 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     draw();
     commit();
     loadPhoto(shape().src, function () { draw(); });
-    Object.keys(SHAPES).forEach(function (k) { loadPhoto(SHAPES[k].src, function () {}); });
+    Object.keys(SHAPES).forEach(function (k) { loadPhoto(SHAPES[k].src, function () {}); if (SHAPES[k].back) loadPhoto(SHAPES[k].back.src, function () {}); });
+    paintSides();
+    paint3dBtn();
+
+    /* ---------- front / back ---------- */
+    function swapSides() {
+      var cur = { layers: layers, zoneIdx: zoneIdx, zoneChosen: zoneChosen };
+      layers = other.layers; zoneIdx = other.zoneIdx; zoneChosen = other.zoneChosen;
+      other = cur;
+      side = side === "front" ? "back" : "front";
+    }
+    function paintSides() {
+      sidesEl.hidden = !item().back;
+      Array.prototype.forEach.call(sidesEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-side") === side); });
+    }
+    function setSide(sd, instant) {
+      if (sd === side || (sd === "back" && !item().back)) return;
+      if (v3d) v3d.view(sd);
+      var go = function () {
+        swapSides(); selected = null;
+        loadPhoto(shape().src, function () { draw(); });
+        paintSides(); paintZones(); paintEdit(); draw(); commit();
+      };
+      if (instant || !canvas.isConnected) { go(); return; }
+      canvas.classList.add("flip-out");
+      setTimeout(function () {
+        go();
+        canvas.classList.remove("flip-out"); canvas.classList.add("flip-in");
+        void canvas.offsetWidth;
+        canvas.classList.remove("flip-in");
+      }, 170);
+    }
+    sidesEl.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-side]");
+      if (b) setSide(b.getAttribute("data-side"));
+    });
+    // run fn with a given side on screen, then put things back (for exports)
+    function onSide(sd, fn) {
+      if (!sd || sd === side || (sd === "back" && !item().back)) return fn();
+      swapSides();
+      try { return fn(); } finally { swapSides(); }
+    }
+    function sideLayers(sd) { return sd === side ? layers : (sd === "back" && !item().back ? [] : other.layers); }
+    function allLayers() { return sideLayers("front").concat(sideLayers("back")); }
+    function zoneLabel(sd) {
+      var st = sd === side ? { zoneIdx: zoneIdx } : other, zs = faceOf(sd).zones;
+      return zs[Math.min(st.zoneIdx, zs.length - 1)].label;
+    }
+    // the design alone, laid over exactly the photo's area (for the 3D view)
+    function sideArt(sd, px) {
+      return onSide(sd, function () {
+        if (!photo() || !layers.length) return null;
+        var f = frame(), k = (px || 1536) / f.w;
+        var c = document.createElement("canvas");
+        c.width = Math.round(f.w * k); c.height = Math.round(f.h * k);
+        var x = c.getContext("2d");
+        x.setTransform(k, 0, 0, k, -f.x * k, -f.y * k);
+        layers.forEach(function (l) { paintLayer(x, l); });
+        return c;
+      });
+    }
+
+    /* ---------- 3D view (desktop) ---------- */
+    var v3d = null, v3dBox = null, v3dTimer = null, v3dOpening = false;
+    function paint3dBtn() { btn3d.hidden = !(CAN_3D && THREE_D.indexOf(shapeName) >= 0) || !!v3d; }
+    function place3d() {
+      if (!v3dBox) return;
+      v3dBox.style.left = canvas.offsetLeft + "px"; v3dBox.style.top = canvas.offsetTop + "px";
+      v3dBox.style.width = canvas.offsetWidth + "px"; v3dBox.style.height = canvas.offsetHeight + "px";
+    }
+    function refresh3d() {
+      clearTimeout(v3dTimer);
+      v3dTimer = setTimeout(function () {
+        if (!v3d) return;
+        v3d.setColor(color);
+        v3d.setArt(sideArt("front"), item().back ? sideArt("back") : null);
+      }, 120);
+    }
+    function close3d(msg) {
+      if (v3d) v3d.close();
+      v3d = null;
+      if (v3dBox) v3dBox.remove();
+      v3dBox = null;
+      paint3dBtn();
+      if (msg) { tip.textContent = msg; }
+    }
+    function open3d() {
+      if (v3d || v3dOpening) return;
+      v3dOpening = true;
+      select(null);
+      v3dBox = el("div", "eed-3d");
+      var msg = el("div", "eed-3dmsg", "Loading 3D…");
+      var bar = el("div", "eed-3dbar");
+      bar.innerHTML = '<button type="button" data-v="front">Front</button>' +
+        (item().back || shapeName === "towel" || shapeName === "hat" ? '<button type="button" data-v="back">Back</button>' : "") +
+        '<button type="button" data-v="reset">Reset</button><button type="button" class="done" data-v="close">✓ Back to editing</button>';
+      v3dBox.appendChild(msg); v3dBox.appendChild(bar);
+      btn3d.hidden = true;
+      stage.appendChild(v3dBox);
+      place3d();
+      var sh = item(), photoBack = sh.back ? sh.back.src : (shapeName === "towel" ? sh.src : null);
+      var shapeAtOpen = shapeName;
+      bar.addEventListener("click", function (e) {
+        var b = e.target.closest("button[data-v]"); if (!b) return;
+        var a = b.getAttribute("data-v");
+        if (a === "close") { close3d(); draw(); }
+        else if (v3d) { if (a === "reset") v3d.reset(); else v3d.view(a); }
+      });
+      import("/viewer3d.js" + (VER ? "?v=" + VER : "")).then(function (m) {
+        if (!v3dBox || shapeName !== shapeAtOpen) return null;
+        return m.open(v3dBox, {
+          shape: shapeName, color: color, photoFront: sh.src, photoBack: photoBack,
+          artFront: sideArt("front"), artBack: sh.back ? sideArt("back") : null,
+          onSlow: function () { close3d("3D is a bit slow on this computer, so here's the flat picture. Use Front and Back above to flip it."); draw(); }
+        });
+      }).then(function (api) {
+        v3dOpening = false;
+        if (!api) return;
+        if (!v3dBox) { api.close(); return; }
+        v3d = api;
+        msg.textContent = "Drag to spin it around";
+        setTimeout(function () { if (msg.isConnected) msg.style.opacity = "0"; }, 3500);
+        root._v3d = api;
+      }).catch(function (err) {
+        if (window.console) console.error("3D view:", err);
+        v3dOpening = false;
+        close3d("3D didn't load on this computer, so here's the flat picture.");
+      });
+    }
+    btn3d.addEventListener("click", open3d);
+    window.addEventListener("resize", place3d);
+    if (window.ResizeObserver) new ResizeObserver(place3d).observe(stage);
 
     /* ---------- exports ---------- */
     function renderArt(dpi) {
@@ -1018,11 +1206,21 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       return { canvas: c, widthIn: wIn, heightIn: hIn, pxPerIn: k * ppi };
     }
 
-    function blobOf(type, quality) {
+    function blobOf(type, quality, sd) {
       return new Promise(function (resolve) {
-        var keep = selected; selected = null;
-        draw(true);
-        canvas.toBlob(function (b) { selected = keep; draw(); resolve(b); }, type || "image/png", quality);
+        var go = function () {
+          var keep = selected, swapped = false;
+          if (sd && sd !== side && !(sd === "back" && !item().back)) { swapSides(); swapped = true; keep = null; }
+          selected = null;
+          draw(true);
+          // copy now so we can put the screen back straight away
+          var c = document.createElement("canvas"); c.width = canvas.width; c.height = canvas.height;
+          c.getContext("2d").drawImage(canvas, 0, 0);
+          if (swapped) swapSides();
+          selected = keep; draw();
+          c.toBlob(function (b) { resolve(b); }, type || "image/png", quality);
+        };
+        if (sd) loadPhoto(faceOf(sd).src, go); else go();
       });
     }
 
@@ -1030,26 +1228,41 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     return {
       setShape: function (name) {
         if (!SHAPES[name] || name === shapeName) return;
-        var had = photo() ? zoneBox(zone()) : null;
+        if (v3d || v3dBox) close3d();
+        if (side === "back" && !SHAPES[name].back) swapSides(); // that item has no back: show the front
         shapeName = name;
-        zoneIdx = 0; zoneChosen = false;
-        loadPhoto(shape().src, function () {
-          if (shapeName !== name) return;
-          if (had && layers.length) {
-            var to = zoneBox(zone()), g = groupBounds();
-            var gw = g.x2 - g.x, gh = g.y2 - g.y, fill = zone().fill || 0.9;
-            var k = Math.min(1.6, (to.w * fill) / gw, (to.h * fill) / gh);
-            var gcx = (g.x + g.x2) / 2, gcy = (g.y + g.y2) / 2;
-            layers.forEach(function (l) {
-              l.cx = to.x + to.w / 2 + (l.cx - gcx) * k;
-              l.cy = to.y + to.h / 2 + (l.cy - gcy) * k;
-              scaleLayer(l, k);
-            });
-          }
-          paintEdit(); draw(); commit();
+        zoneIdx = 0; zoneChosen = false; other.zoneIdx = 0; other.zoneChosen = false;
+        selected = null;
+        var refit = function () {
+          if (!layers.length || !photo()) return;
+          var to = zoneBox(zone()), g = groupBounds();
+          var gw = g.x2 - g.x, gh = g.y2 - g.y, fill = zone().fill || 0.9;
+          var k = Math.min(1.6, (to.w * fill) / gw, (to.h * fill) / gh);
+          var gcx = (g.x + g.x2) / 2, gcy = (g.y + g.y2) / 2;
+          layers.forEach(function (l) {
+            l.cx = to.x + to.w / 2 + (l.cx - gcx) * k;
+            l.cy = to.y + to.h / 2 + (l.cy - gcy) * k;
+            scaleLayer(l, k);
+          });
+        };
+        var srcs = [SHAPES[name].src].concat(SHAPES[name].back ? [SHAPES[name].back.src] : []), left = srcs.length;
+        srcs.forEach(function (src) {
+          loadPhoto(src, function () {
+            if (--left || shapeName !== name) return;
+            refit();
+            if (item().back) { swapSides(); refit(); swapSides(); }
+            paintEdit(); draw(); commit();
+          });
         });
-        paintZones(); draw();
+        paintSides(); paintZones(); paint3dBtn(); draw();
       },
+      setSide: function (sd) { setSide(sd); },
+      getSide: function () { return side; },
+      hasBack: function () { return !!item().back; },
+      hasSide: function (sd) { return sideLayers(sd).length > 0; },
+      getSideArt: sideArt,
+      getColor: function () { return color; },
+      getShape: function () { return shapeName; },
       setColor: function (hex) {
         var before = isDark(color);
         color = hex;
@@ -1061,30 +1274,42 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       },
       addImage: addImage,
       addText: addText,
-      hasContent: function () { return layers.length > 0; },
+      hasContent: function () { return allLayers().length > 0; },
       getText: function () {
-        return layers.filter(function (l) { return l.type === "text"; }).map(function (l) { return l.text.replace(/\n/g, " "); }).join(" / ");
+        return allLayers().filter(function (l) { return l.type === "text"; }).map(function (l) { return l.text.replace(/\n/g, " "); }).join(" / ");
       },
       getFiles: function () {
         var seen = [];
-        layers.forEach(function (l) { var r = imgs[l.id]; if (l.type === "img" && r && seen.indexOf(r.file) < 0) seen.push(r.file); });
+        allLayers().forEach(function (l) { var r = imgs[l.id]; if (l.type === "img" && r && seen.indexOf(r.file) < 0) seen.push(r.file); });
         return seen;
       },
       getFonts: function () {
         var f = [];
-        layers.forEach(function (l) { if (l.type === "text" && f.indexOf(l.font) < 0) f.push(l.font); });
+        allLayers().forEach(function (l) { if (l.type === "text" && f.indexOf(l.font) < 0) f.push(l.font); });
         return f;
       },
-      getPlacement: function () { return layers.length ? zone().label : ""; },
-      getSizeInches: function () {
-        var g = groupBounds();
-        return g ? { w: (g.x2 - g.x) / pxPerInch(), h: (g.y2 - g.y) / pxPerInch() } : null;
+      getPlacement: function () {
+        var f = sideLayers("front").length, b = sideLayers("back").length;
+        if (f && b) return "Front: " + zoneLabel("front") + " · Back: " + zoneLabel("back");
+        if (b) return "Back: " + zoneLabel("back");
+        return f ? zoneLabel("front") : "";
+      },
+      getSizeInches: function (sd) {
+        return onSide(sd, function () {
+          var g = groupBounds();
+          return g ? { w: (g.x2 - g.x) / pxPerInch(), h: (g.y2 - g.y) / pxPerInch() } : null;
+        });
       },
       onChange: function (fn) { root._onchange = fn; },
-      clear: function () { layers = []; selected = null; zoneIdx = 0; zoneChosen = false; paintEdit(); draw(); commit(); },
-      exportBlob: function () { return blobOf("image/png"); },
-      exportMockup: function (type) { return blobOf(type || "image/png", 0.92); },
-      exportArt: function (dpi) { return renderArt(dpi || 300); }
+      clear: function () {
+        layers = []; selected = null; zoneIdx = 0; zoneChosen = false;
+        other = { layers: [], zoneIdx: 0, zoneChosen: false };
+        if (side === "back") { side = "front"; paintSides(); paintZones(); }
+        paintEdit(); draw(); commit();
+      },
+      exportBlob: function (sd) { return blobOf("image/png", undefined, sd); },
+      exportMockup: function (type, sd) { return blobOf(type || "image/png", 0.92, sd); },
+      exportArt: function (dpi, sd) { return onSide(sd, function () { return renderArt(dpi || 300); }); }
     };
   }
 

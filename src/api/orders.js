@@ -48,10 +48,11 @@ function cleanItem(raw) {
     color: color ? color.name : "",
     qty,
     sizes,
-    placement: str(raw.placement, 40),
+    placement: str(raw.placement, 80),
     text: str(raw.text, 200),
     details: str(raw.details, 1000),
     designUrl: cloudUrl(raw.designUrl),
+    designBackUrl: cloudUrl(raw.designBackUrl),
     artUrls: (Array.isArray(raw.artUrls) ? raw.artUrls : []).map(cloudUrl).filter(Boolean).slice(0, 4),
   };
 }

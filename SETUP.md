@@ -236,3 +236,11 @@ Orders are stored in the `ORDERS` KV storage. Each new order also emails the sho
 Open `shop-config.js`, change `open: false` to `open: true`, and push. Until then only signed-in staff can use `/order`; everyone else sees "coming soon". When it's open, an "Order Online" link appears in the top menu automatically.
 
 Prices, products, colors and sizes are all in `shop-config.js` too.
+
+## Mockups: front, back and 3D
+
+- Every item except the towel has a **Front / Back** switch above the picture. Each side keeps its own design, and orders save a picture of both sides. Staff exports (PNG, JPG, .DST) use whichever side is showing.
+- On computers that can handle it, a **3D view** button lets people spin the T-shirt, hoodie, hat, tote or towel all the way around. Phones and slower computers don't see the button and use the Front / Back flip instead. Add `?no3d=1` to a page address to turn 3D off for testing.
+- The 3D files: `public/models/*.glb` (T-shirt and hoodie, made from the product photos with Higgsfield) and `public/viewer3d.js`. The hat, tote and towel are built in code.
+- `public/viewer3d.js` is built from `tools/3d/viewer3d.src.js`. After editing the source: `cd tools/3d`, `npm install` (first time only), `npm run build`, then commit the new `public/viewer3d.js`.
+- The polo has no 3D model yet (it ran out of free Higgsfield credits). To add one: make a GLB from `mockups/polo.webp` and `mockups/polo-back.webp`, save it as `public/models/polo.glb`, add a `polo` line to `MODELS` in `viewer3d.src.js`, and add `"polo"` to `THREE_D` in `public/designer.js`.

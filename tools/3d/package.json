@@ -1,0 +1,12 @@
+{
+  "name": "ee-viewer3d-build",
+  "private": true,
+  "description": "Builds public/viewer3d.js (the 3D mockup viewer) from viewer3d.src.js. Run: npm install, then npm run build.",
+  "scripts": {
+    "build": "esbuild viewer3d.src.js --bundle --minify --format=esm --target=es2020 --outfile=../../public/viewer3d.js --legal-comments=none"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "0.187.0"
+  }
+}

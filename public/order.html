@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Shop | Everything Embroidered</title>
-<link rel="stylesheet" href="style.css?v=202612121636">
-<link rel="stylesheet" href="staff.css?v=202612121636">
+<link rel="stylesheet" href="style.css?v=202612121712">
+<link rel="stylesheet" href="staff.css?v=202612121712">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -149,6 +149,8 @@
   .drawer-foot .add-btn { margin-top: 12px; }
   .line { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
   .line img { width: 84px; height: 95px; object-fit: cover; border-radius: 6px; background: #ECE7DD; flex-shrink: 0; }
+  .line .pics { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  .line img.bk { height: 60px; }
   .line .w { flex: 1; min-width: 0; }
   .line .n { font-weight: 600; color: var(--navy); }
   .line .m { font-size: 0.88rem; color: #57534A; margin-top: 2px; overflow-wrap: anywhere; }
@@ -386,9 +388,9 @@
   </div>
 </footer>
 
-<script src="gallery-config.js?v=202612121636"></script>
-<script src="staff.js?v=202612121636"></script>
-<script src="designer.js?v=202612121636"></script>
+<script src="gallery-config.js?v=202612121712"></script>
+<script src="staff.js?v=202612121712"></script>
+<script src="designer.js?v=202612121712"></script>
 <script>
 (function () {
   "use strict";
@@ -574,7 +576,7 @@
       color: p.shape ? cur.color.name : "", size: p.sized ? cur.size : "",
       qty: cur.qty, sizes: sizes,
       placement: has ? designer.getPlacement() : "", text: has ? designer.getText() : "",
-      details: notes, blob: null, files: has ? designer.getFiles() : [], preview: has ? "" : photoOf(p)
+      details: notes, blob: null, blobBack: null, files: has ? designer.getFiles() : [], preview: has ? "" : photoOf(p)
     };
     var done = function () {
       cart.push(line);
@@ -584,7 +586,14 @@
     };
     if (has) {
       $("addBtn").disabled = true; $("addBtn").textContent = "Adding…";
-      designer.exportBlob().then(function (b) { line.blob = b; line.preview = URL.createObjectURL(b); done(); });
+      // a picture of each side that has a design
+      var sides = ["front", "back"].filter(function (sd) { return designer.hasSide(sd); });
+      Promise.all(sides.map(function (sd) { return designer.exportBlob(sd); })).then(function (bl) {
+        line.blob = bl[0];
+        line.preview = URL.createObjectURL(bl[0]);
+        if (bl[1]) { line.blobBack = bl[1]; line.previewBack = URL.createObjectURL(bl[1]); }
+        done();
+      });
     } else done();
   });
 
@@ -598,7 +607,7 @@
 
   function lineHtml(l, i, editable) {
     var meta = [l.color, l.size, l.placement, l.text ? "“" + l.text + "”" : "", l.details].filter(Boolean).join(" · ");
-    return '<div class="line"><img src="' + l.preview + '" alt=""><div class="w">' +
+    return '<div class="line"><div class="pics"><img src="' + l.preview + '" alt="">' + (l.previewBack ? '<img class="bk" src="' + l.previewBack + '" alt="Back">' : "") + '</div><div class="w">' +
       '<div class="n">' + esc(l.name) + "</div>" +
       '<div class="m">' + esc(meta) + "</div>" +
       '<div class="row">' + (editable
@@ -670,14 +679,15 @@
     Promise.all(cart.map(function (l) {
       return Promise.all([
         l.blob ? upload(l.blob) : Promise.resolve(""),
-        Promise.all(l.files.slice(0, 4).map(upload))
+        Promise.all(l.files.slice(0, 4).map(upload)),
+        l.blobBack ? upload(l.blobBack) : Promise.resolve("")
       ]).then(function (res) {
-        var lost = (l.blob && !res[0]) || res[1].some(function (u) { return !u; });
+        var lost = (l.blob && !res[0]) || (l.blobBack && !res[2]) || res[1].some(function (u) { return !u; });
         return {
           productId: l.productId, color: l.color, qty: l.qty, sizes: l.sizes,
           placement: l.placement, text: l.text,
           details: l.details + (lost ? " [A picture didn't upload — please ask the customer to send it.]" : ""),
-          designUrl: res[0], artUrls: res[1].filter(Boolean)
+          designUrl: res[0], designBackUrl: res[2], artUrls: res[1].filter(Boolean)
         };
       });
     })).then(function (items) {

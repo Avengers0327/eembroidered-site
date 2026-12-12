@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Make a Mockup | Everything Embroidered</title>
-<link rel="stylesheet" href="style.css?v=202612121636">
-<link rel="stylesheet" href="staff.css?v=202612121636">
+<link rel="stylesheet" href="style.css?v=202612121712">
+<link rel="stylesheet" href="staff.css?v=202612121712">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -90,9 +90,9 @@
   </div>
 </div>
 
-<script src="staff.js?v=202612121636"></script>
-<script src="designer.js?v=202612121636"></script>
-<script src="embroidery.js?v=202612121636"></script>
+<script src="staff.js?v=202612121712"></script>
+<script src="designer.js?v=202612121712"></script>
+<script src="embroidery.js?v=202612121712"></script>
 <script>
 (function () {
   "use strict";
@@ -142,7 +142,7 @@
 
   function base() {
     var n = $("cust").value.trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
-    return "mockup" + (n ? "-" + n : "");
+    return "mockup" + (n ? "-" + n : "") + (d.getSide() === "back" ? "-back" : "");
   }
   function download(blob, name) {
     var url = URL.createObjectURL(blob);
@@ -151,9 +151,10 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
+  // exports use the side on screen (Front or Back)
   function needDesign() {
-    if (d.hasContent()) return false;
-    EEStaff.toast("Add a logo or some words first.");
+    if (d.hasSide(d.getSide())) return false;
+    EEStaff.toast(d.hasContent() ? "This side is empty. Tap " + (d.getSide() === "back" ? "Front" : "Back") + " above the picture to export the other side." : "Add a logo or some words first.");
     return true;
   }
   function canvasBlob(c) { return new Promise(function (r) { c.toBlob(r, "image/png"); }); }
@@ -192,15 +193,18 @@
     }
   });
 
+  // sends every side that has a design (front and/or back)
   $("send").addEventListener("click", function () {
-    if (needDesign()) return;
-    d.exportMockup("image/png").then(function (blob) {
-      var file = new File([blob], base() + ".png", { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], text: "Here's a preview of your design from Everything Embroidered. Call or text us at (201) 916-3221 with any changes!" }).catch(function () {});
+    if (!d.hasContent()) { EEStaff.toast("Add a logo or some words first."); return; }
+    var name = base().replace(/-back$/, "");
+    var sides = ["front", "back"].filter(function (sd) { return d.hasSide(sd); });
+    Promise.all(sides.map(function (sd) { return d.exportMockup("image/png", sd); })).then(function (blobs) {
+      var files = blobs.map(function (bl, i) { return new File([bl], name + (sides[i] === "back" ? "-back" : "") + ".png", { type: "image/png" }); });
+      if (navigator.canShare && navigator.canShare({ files: files })) {
+        navigator.share({ files: files, text: "Here's a preview of your design from Everything Embroidered. Call or text us at (201) 916-3221 with any changes!" }).catch(function () {});
       } else {
-        download(blob, base() + ".png");
-        EEStaff.toast("Picture saved. Now attach it to a text or email to the customer.");
+        files.forEach(function (f) { download(f, f.name); });
+        EEStaff.toast((files.length > 1 ? "Pictures" : "Picture") + " saved. Now attach " + (files.length > 1 ? "them" : "it") + " to a text or email to the customer.");
       }
     });
   });
