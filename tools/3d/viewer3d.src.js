@@ -30,8 +30,8 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
    photo:   false = don't paint the product photo onto it (the model's
             shape doesn't match the photo closely enough). */
 const MODELS = {
-  tshirt: { glb: "/models/tshirt.glb", inflate: 0.34, worn: true },
-  hoodie: { glb: "/models/hoodie.glb", inflate: 0.37, worn: true },
+  tshirt: { glb: "/models/tshirt.glb", inflate: 0.085, worn: true },
+  hoodie: { glb: "/models/hoodie.glb", inflate: 0.1, worn: true },
   hat: { build: buildHat, elev: 0.3, photo: false, fit: 0.8 },
   tote: { build: buildTote },
   towel: { build: buildTowel }
@@ -89,9 +89,9 @@ function inflate(root, amount) {
     D[i] = Math.min(D[i], D[i + 1] + a, D[i + nx] + a, D[i + nx + 1] + b, D[i + nx - 1] + b);
   }
   // 3. height = a round profile over that distance, smoothed so there's no ridge down the middle
-  const k = amount * Math.sqrt(Hraw);
+  const cap = amount * Hraw, r0 = 0.06 * Hraw;
   let h = new Float32Array(nx * ny);
-  for (let i = 0; i < h.length; i++) h[i] = mask[i] ? k * Math.sqrt(D[i] * cell) : 0;
+  for (let i = 0; i < h.length; i++) h[i] = mask[i] ? cap * (1 - Math.exp(-D[i] * cell / r0)) : 0;
   const tmp = new Float32Array(nx * ny), R = 4;
   for (let pass = 0; pass < 3; pass++) {
     for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
@@ -117,7 +117,7 @@ function inflate(root, amount) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const s = nrm.getZ(i) * 3 + (z - zc) / (bb.max.z - zc + 1e-6) >= 0 ? 1 : -1;
     // the chest sits a little fuller than the back
-    p.setZ(i, zc + s * sample(x, y) * (s > 0 ? 1.06 : 0.94));
+    p.setZ(i, zc + s * sample(x, y));
   }
   p.needsUpdate = true;
   g.computeVertexNormals();
@@ -240,7 +240,7 @@ function buildTowel() {
 function makeMaterial(u) {
   const m = new MeshPhysicalMaterial({
     color: 0xffffff, roughness: 0.9, metalness: 0, side: DoubleSide,
-    sheen: 0.35, sheenRoughness: 0.8, sheenColor: new Color(0xffffff)   // soft fabric glow at the edges
+    sheen: 0.15, sheenRoughness: 0.85, sheenColor: new Color(0xffffff)   // soft fabric glow at the edges
   });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -265,8 +265,8 @@ bool inside = uvF.x > 0.0 && uvF.x < 1.0 && uvF.y > 0.0 && uvF.y < 1.0;
 vec4 pF = inside ? texture2D(uPhotoF, uvF) : vec4(0.0);
 vec4 pB = inside ? texture2D(uPhotoB, uvB) : vec4(0.0);
 // the photo's folds and seams, as a brightness multiplier around 1 (the 3D lights do the rest)
-float sF = clamp(pow(lum(pF.rgb) / 0.84, 1.25), 0.3, 1.1);
-float sB = clamp(pow(lum(pB.rgb) / 0.84, 1.25), 0.3, 1.1);
+float sF = clamp(pow(lum(pF.rgb) / 0.93, 1.25), 0.3, 1.0);
+float sB = clamp(pow(lum(pB.rgb) / 0.93, 1.25), 0.3, 1.0);
 // fade out near the photo's outline, where its edge pixels are light
 float eF = pow(pF.a, 6.0), eB = pow(pB.a, 6.0);
 float aF = wF * eF * uPhotoOn, aB = wB * eB * uHasB * uPhotoOn;
@@ -316,7 +316,7 @@ export async function open(container, opts) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NeutralToneMapping;     // keeps garment colors true
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.88;
   aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   container.appendChild(renderer.domElement);
   const scene = new Scene();
@@ -326,11 +326,11 @@ export async function open(container, opts) {
   const pmrem = new PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
-  scene.environmentIntensity = 0.7;
+  scene.environmentIntensity = 0.45;
   pmrem.dispose();
-  const key = new DirectionalLight(0xfff8ee, 1.35); key.position.set(-2.2, 2.8, 3.5); scene.add(key);
-  const fill = new DirectionalLight(0xffffff, 0.45); fill.position.set(3, 0.8, 2); scene.add(fill);
-  const back = new DirectionalLight(0xffffff, 0.9); back.position.set(1.5, 2.5, -4); scene.add(back);
+  const key = new DirectionalLight(0xfff8ee, 1.0); key.position.set(-2.2, 2.8, 3.5); scene.add(key);
+  const fill = new DirectionalLight(0xffffff, 0.3); fill.position.set(3, 0.8, 2); scene.add(fill);
+  const back = new DirectionalLight(0xffffff, 0.6); back.position.set(1.5, 2.5, -4); scene.add(back);
 
   const [imgF, imgB] = await Promise.all([loadImage(opts.photoFront), opts.photoBack ? loadImage(opts.photoBack) : null]);
   const u = {
