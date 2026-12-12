@@ -264,13 +264,19 @@ float wB = smoothstep(0.0, 0.45, -nz);
 bool inside = uvF.x > 0.0 && uvF.x < 1.0 && uvF.y > 0.0 && uvF.y < 1.0;
 vec4 pF = inside ? texture2D(uPhotoF, uvF) : vec4(0.0);
 vec4 pB = inside ? texture2D(uPhotoB, uvB) : vec4(0.0);
+vec2 o1 = vec2(0.012, 0.0), o2 = vec2(0.0, 0.012);
+float mF = min(min(texture2D(uPhotoF, uvF + o1).a, texture2D(uPhotoF, uvF - o1).a), min(texture2D(uPhotoF, uvF + o2).a, texture2D(uPhotoF, uvF - o2).a));
+float mB = min(min(texture2D(uPhotoB, uvB + o1).a, texture2D(uPhotoB, uvB - o1).a), min(texture2D(uPhotoB, uvB + o2).a, texture2D(uPhotoB, uvB - o2).a));
+pF.a = min(pF.a, mF); pB.a = min(pB.a, mB);
 // the photo's folds and seams, as a brightness multiplier around 1 (the 3D lights do the rest)
 float sF = clamp(pow(lum(pF.rgb) / 0.93, 1.25), 0.3, 1.0);
 float sB = clamp(pow(lum(pB.rgb) / 0.93, 1.25), 0.3, 1.0);
 // fade out near the photo's outline, where its edge pixels are light
 float eF = pow(pF.a, 6.0), eB = pow(pB.a, 6.0);
 float aF = wF * eF * uPhotoOn, aB = wB * eB * uHasB * uPhotoOn;
-float shade = mix(1.0, sF, aF) * mix(1.0, sB, aB);
+float base = mix(1.0, 0.9, uPhotoOn);
+float shade = mix(base, sF, aF);
+shade = mix(shade, sB, aB * (1.0 - aF));
 diffuseColor.rgb *= shade;
 vec4 dF = inside ? texture2D(uArtF, uvF) : vec4(0.0);
 vec4 dB = inside ? texture2D(uArtB, uvB) : vec4(0.0);
@@ -316,7 +322,7 @@ export async function open(container, opts) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NeutralToneMapping;     // keeps garment colors true
-  renderer.toneMappingExposure = 0.88;
+  renderer.toneMappingExposure = 1.0;
   aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   container.appendChild(renderer.domElement);
   const scene = new Scene();
@@ -326,11 +332,13 @@ export async function open(container, opts) {
   const pmrem = new PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
-  scene.environmentIntensity = 0.45;
+  scene.environmentIntensity = 1.0;
   pmrem.dispose();
-  const key = new DirectionalLight(0xfff8ee, 1.0); key.position.set(-2.2, 2.8, 3.5); scene.add(key);
-  const fill = new DirectionalLight(0xffffff, 0.3); fill.position.set(3, 0.8, 2); scene.add(fill);
-  const back = new DirectionalLight(0xffffff, 0.6); back.position.set(1.5, 2.5, -4); scene.add(back);
+  // the same light from front, back and both sides, so every angle is well lit
+  for (const [x, z] of [[0, 4], [0, -4], [4, 0], [-4, 0]]) {
+    const l = new DirectionalLight(0xffffff, 0.55); l.position.set(x, 2.2, z); scene.add(l);
+  }
+  const topL = new DirectionalLight(0xffffff, 0.35); topL.position.set(0, 5, 0.5); scene.add(topL);
 
   const [imgF, imgB] = await Promise.all([loadImage(opts.photoFront), opts.photoBack ? loadImage(opts.photoBack) : null]);
   const u = {

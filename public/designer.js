@@ -158,9 +158,9 @@
     ".eed-sides button{border:none;background:#fff;color:#1C2B3A;font-weight:600;font-size:.9rem;padding:6px 14px;cursor:pointer}" +
     ".eed-sides button.on{background:#1C2B3A;color:#fff}" +
     ".eed-sides[hidden]{display:none}" +
-    ".eed-stage canvas{transition:transform .17s ease-in}" +
-    ".eed-stage canvas.flip-out{transform:perspective(900px) rotateY(90deg)}" +
-    ".eed-stage canvas.flip-in{transform:perspective(900px) rotateY(-90deg);transition:none}" +
+    ".eed-stage canvas{transition:opacity .12s ease}" +
+    ".eed-stage canvas.flip-out{opacity:0}" +
+    ".eed-stage canvas.flip-in{opacity:0;transition:none}" +
     ".eed-3dbtn{font-family:'Inter',sans-serif;font-size:.9rem;font-weight:700;border:none;background:#C1613D;color:#fff;border-radius:999px;padding:7px 14px;cursor:pointer}" +
     ".eed-3dbtn:hover{background:#A64F31}" +
     ".eed-3dbtn[hidden]{display:none}" +
@@ -1310,7 +1310,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
         canvas.classList.remove("flip-out"); canvas.classList.add("flip-in");
         void canvas.offsetWidth;
         canvas.classList.remove("flip-in");
-      }, 170);
+      }, 120);
     }
     sidesEl.addEventListener("click", function (e) {
       var b = e.target.closest("button[data-side]");
