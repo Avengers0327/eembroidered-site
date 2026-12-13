@@ -58,17 +58,17 @@ export default {
   // the product page (leave it out to offer every color above). The mockup tool always offers every color.
   // defaultColor: the color shown first in the shop (must be in its colors list). sized: asks for a size. blurb: the short description on the product page.
   products: [
-    { id: "tshirt", defaultColor: "Navy",
+    { id: "tshirt", defaultColor: "Royal",
       colors: ["White","Black","Ash","Sport Grey","Navy","Royal","Light Blue","Red","Orange","Daisy","Irish Green","Purple","Light Pink","Sand","Natural"],
       name: "Custom T-Shirt", from: 25, shape: "tshirt", sized: true,
       blurb: "A classic tee with your logo, name or design. Add it below and see it on the shirt before you order." },
-    { id: "polo", defaultColor: "Red", colors: ["White","Black","Navy","Red","Royal","Forest Green","Sport Grey"],    name: "Custom Polo Shirt", from: 25, shape: "polo", sized: true,
+    { id: "polo", defaultColor: "Sport Grey", colors: ["White","Black","Navy","Red","Royal","Forest Green","Sport Grey"],    name: "Custom Polo Shirt", from: 25, shape: "polo", sized: true,
       blurb: "A collared polo for work, teams and events, with your logo on the chest." },
     { id: "hoodie", defaultColor: "Forest Green", colors: ["White","Black","Sport Grey","Navy","Royal","Red","Maroon","Forest Green"], name: "Custom Hoodie", from: 25, shape: "hoodie", sized: true,
       blurb: "A pullover hoodie with your logo, name or design on the front." },
-    { id: "hat", defaultColor: "Black", colors: ["White","Black","Navy","Red","Sport Grey"],     name: "Custom Hat", from: 25, shape: "hat", sized: false,
+    { id: "hat", defaultColor: "Red", colors: ["White","Black","Navy","Red","Sport Grey"],     name: "Custom Hat", from: 25, shape: "hat", sized: false,
       blurb: "A baseball cap with your logo or words on the front." },
-    { id: "tote", defaultColor: "White", colors: ["Natural","White","Black","Navy","Red","Royal"],    name: "Custom Tote Bag", from: 25, shape: "tote", sized: false,
+    { id: "tote", defaultColor: "Natural", colors: ["Natural","White","Black","Navy","Red","Royal"],    name: "Custom Tote Bag", from: 25, shape: "tote", sized: false,
       blurb: "A tote bag with your logo, monogram or design." },
     { id: "towel", defaultColor: "White", colors: ["White","Natural","Sport Grey","Navy","Black"],   name: "Custom Towel or Blanket", from: 25, shape: "towel", sized: false,
       blurb: "A towel or blanket with a name, monogram or design." },
