@@ -252,6 +252,7 @@ varying vec3 vObjPos;
 varying vec3 vObjN;
 uniform sampler2D uPhotoF; uniform sampler2D uPhotoB;
 uniform sampler2D uArtF; uniform sampler2D uArtB;
+uniform sampler2D uInsideF; uniform vec3 uInsideCol;
 uniform float uHasB; uniform float uPhotoOn; uniform float uRefF; uniform float uRefB; uniform vec2 uMin; uniform vec2 uSize;
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }`)
       .replace("#include <map_fragment>", `
@@ -277,6 +278,9 @@ float aF = wF * eF * uPhotoOn, aB = wB * eB * uHasB * uPhotoOn;
 float base = mix(0.8, 1.0, uPhotoOn); // plain fabric a shade below pure white
 float shade = mix(base, sF, aF);
 shade = mix(shade, sB, aB * (1.0 - aF));
+// the inside of the hood / neck stays a neutral fabric color
+float ins = inside ? texture2D(uInsideF, uvF).r * aF : 0.0;
+diffuseColor.rgb = mix(diffuseColor.rgb, uInsideCol, ins);
 diffuseColor.rgb *= shade;
 vec4 dF = inside ? texture2D(uArtF, uvF) : vec4(0.0);
 vec4 dB = inside ? texture2D(uArtB, uvB) : vec4(0.0);
@@ -299,6 +303,16 @@ function tex(src) {
   t.anisotropy = aniso;
   t.needsUpdate = true;
   return t;
+}
+// white where the photo shows the inside of the item (outline in photo pixels)
+function insideMask(img, pts) {
+  if (!pts || !pts.length) return blank;
+  const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext("2d");
+  g.filter = "blur(1.5px)"; g.fillStyle = "#fff"; g.beginPath();
+  pts.forEach((p, i) => g[i ? "lineTo" : "moveTo"](p[0], p[1]));
+  g.closePath(); g.fill();
+  return c;
 }
 // the average brightness of a product photo (where the item is)
 function photoLevel(img) {
@@ -349,6 +363,8 @@ export async function open(container, opts) {
     uPhotoF: { value: tex(imgF) }, uPhotoB: { value: imgB ? tex(imgB) : tex(blank) }, uHasB: { value: imgB ? 1 : 0 },
     uPhotoOn: { value: def.photo === false ? 0 : 1 },
     uRefF: { value: photoLevel(imgF) }, uRefB: { value: imgB ? photoLevel(imgB) : 1 },
+    uInsideF: { value: tex(insideMask(imgF, opts.insideFront)) },
+    uInsideCol: { value: new Color(opts.insideColor || "#ffffff") },
     uArtF: { value: tex(opts.artFront || blank) }, uArtB: { value: tex(opts.artBack || blank) },
     uMin: { value: new Vector2() }, uSize: { value: new Vector2(1, 1) }
   };

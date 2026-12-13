@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Shop | Everything Embroidered</title>
-<link rel="stylesheet" href="style.css?v=202612122157">
-<link rel="stylesheet" href="staff.css?v=202612122157">
+<link rel="stylesheet" href="style.css?v=202612131654">
+<link rel="stylesheet" href="staff.css?v=202612131654">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -410,9 +410,9 @@
   </div>
 </footer>
 
-<script src="gallery-config.js?v=202612122157"></script>
-<script src="staff.js?v=202612122157"></script>
-<script src="designer.js?v=202612122157"></script>
+<script src="gallery-config.js?v=202612131654"></script>
+<script src="staff.js?v=202612131654"></script>
+<script src="designer.js?v=202612131654"></script>
 <script>
 (function () {
   "use strict";
@@ -452,16 +452,8 @@
     var key = src + hex;
     if (tintCache[key]) { cb(tintCache[key]); return; }
     var go = function (img) {
-      var c = document.createElement("canvas");
-      c.width = img.naturalWidth; c.height = img.naturalHeight;
-      var x = c.getContext("2d");
-      x.filter = "contrast(1.18)";
-      x.drawImage(img, 0, 0);
-      x.filter = "none";
-      if (hex.toUpperCase() !== "#FFFFFF") {
-        x.globalCompositeOperation = "multiply"; x.fillStyle = hex; x.fillRect(0, 0, c.width, c.height);
-        x.globalCompositeOperation = "destination-in"; x.drawImage(img, 0, 0);
-      }
+      // same dye as the designer (the inside of the neck/hood stays neutral)
+      var c = EEDesigner.tintPhoto(img, hex, src);
       tintCache[key] = c.toDataURL("image/webp", 0.85);
       cb(tintCache[key]);
     };

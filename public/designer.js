@@ -67,7 +67,56 @@
       { label: "Woven band", x: 0.25, y: 0.64, w: 0.50, h: 0.085, fill: 0.85 } ] }
   };
 
-  /* ---------- fonts: a library of Google Fonts that read well in thread ---------- */
+
+  /* The inside of the hood (a different lining fabric on most hoodies) stays
+     a neutral color instead of taking the chosen color. T-shirts and polos
+     are one layer of the same fabric, so their insides do take the color.
+     Outlines are in the photo's own pixels. */
+  var INSIDE_COLOR = "#DCD8D0";
+  var INSIDE = {
+    "/mockups/hoodie.webp": [[322,29],[364,19],[427,16],[491,25],[520,48],[529,70],[491,102],[459,121],[427,140],[408,156],[383,137],[357,108],[335,70]]
+  };
+  function insideMask(src, img, w, h) {
+    var pts = INSIDE[src];
+    if (!pts || !img) return null;
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    var g = c.getContext("2d"), sx = w / img.naturalWidth, sy = h / img.naturalHeight;
+    g.filter = "blur(" + Math.max(0.6, 1.2 * sx).toFixed(1) + "px)";
+    g.fillStyle = "#fff"; g.beginPath();
+    pts.forEach(function (p, i) { g[i ? "lineTo" : "moveTo"](p[0] * sx, p[1] * sy); });
+    g.closePath(); g.fill();
+    return c;
+  }
+  /* Dye a white product photo: multiply keeps every fold and shadow. Used by
+     the designer, the shop's product tiles and (for the mask) the 3D view. */
+  function tintPhoto(img, hex, src, w, h) {
+    w = w || img.naturalWidth; h = h || img.naturalHeight;
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    var x = c.getContext("2d");
+    x.filter = "contrast(1.18)"; x.drawImage(img, 0, 0, w, h); x.filter = "none";
+    var plain = null, m = insideMask(src, img, w, h);
+    if (m) { plain = document.createElement("canvas"); plain.width = w; plain.height = h; plain.getContext("2d").drawImage(c, 0, 0); }
+    if (hex.toUpperCase() !== "#FFFFFF") {
+      x.globalCompositeOperation = "multiply"; x.fillStyle = hex; x.fillRect(0, 0, w, h);
+      if (isDark(hex)) { x.globalCompositeOperation = "screen"; x.globalAlpha = 0.10; x.drawImage(img, 0, 0, w, h); x.globalAlpha = 1; }
+      x.globalCompositeOperation = "destination-in"; x.drawImage(img, 0, 0, w, h);
+      x.globalCompositeOperation = "source-over";
+    }
+    if (m) {
+      var p = plain.getContext("2d");
+      p.globalCompositeOperation = "multiply"; p.fillStyle = INSIDE_COLOR; p.fillRect(0, 0, w, h);
+      p.globalCompositeOperation = "destination-in"; p.drawImage(img, 0, 0, w, h);
+      p.drawImage(m, 0, 0);
+      p.globalCompositeOperation = "source-over";
+      x.drawImage(plain, 0, 0);
+    }
+    return c;
+  }
+
+  /* ---------- fonts: Google Fonts that digitize well for embroidery ----------
+     Kept: solid, even strokes and open letter shapes. Left out on purpose:
+     hairline or very thin strokes, rough/distressed or marker edges, stencil
+     cuts, outline/inline styles and pixel fonts, which don't sew cleanly. */
   var FONTS = [
     { name: "Montserrat", group: "Clean", axes: "ital,wght@0,400;0,700;1,400;1,700" },
     { name: "Oswald", group: "Clean", axes: "wght@400;700" },
@@ -82,43 +131,27 @@
     { name: "Archivo Black", group: "Clean" },
     { name: "League Gothic", group: "Clean" },
     { name: "Fjalla One", group: "Clean" },
-    { name: "Teko", group: "Clean", axes: "wght@400;700" },
     { name: "Russo One", group: "Clean" },
     { name: "Staatliches", group: "Clean" },
     { name: "Righteous", group: "Clean" },
     { name: "Fredoka", group: "Clean", axes: "wght@400;700" },
-    { name: "Playfair Display", group: "Classic", axes: "ital,wght@0,400;0,700;1,400;1,700" },
     { name: "Roboto Slab", group: "Classic", axes: "wght@400;700" },
     { name: "Merriweather", group: "Classic", axes: "ital,wght@0,400;0,700;1,400;1,700" },
     { name: "Lora", group: "Classic", axes: "ital,wght@0,400;0,700;1,400;1,700" },
     { name: "Cinzel", group: "Classic", axes: "wght@400;700" },
     { name: "Libre Baskerville", group: "Classic", axes: "ital,wght@0,400;0,700;1,400" },
-    { name: "Abril Fatface", group: "Classic" },
     { name: "Alfa Slab One", group: "Classic" },
     { name: "Bevan", group: "Classic" },
-    { name: "Rye", group: "Classic" },
-    { name: "Special Elite", group: "Classic" },
-    { name: "Old Standard TT", group: "Classic", axes: "ital,wght@0,400;0,700;1,400" },
     { name: "Dancing Script", group: "Script", axes: "wght@400;700" },
     { name: "Great Vibes", group: "Script" },
     { name: "Pacifico", group: "Script" },
     { name: "Satisfy", group: "Script" },
-    { name: "Kaushan Script", group: "Script" },
     { name: "Lobster", group: "Script" },
-    { name: "Sacramento", group: "Script" },
-    { name: "Allura", group: "Script" },
     { name: "Yellowtail", group: "Script" },
-    { name: "Parisienne", group: "Script" },
     { name: "Courgette", group: "Script" },
     { name: "Cookie", group: "Script" },
-    { name: "Marck Script", group: "Script" },
-    { name: "Pinyon Script", group: "Script" },
-    { name: "Alex Brush", group: "Script" },
-    { name: "Tangerine", group: "Script", axes: "wght@400;700" },
     { name: "Graduate", group: "Sporty" },
     { name: "Bangers", group: "Sporty" },
-    { name: "Black Ops One", group: "Sporty" },
-    { name: "Permanent Marker", group: "Sporty" },
     { name: "Bungee", group: "Sporty" },
     { name: "Racing Sans One", group: "Sporty" },
     { name: "Luckiest Guy", group: "Sporty" },
@@ -128,17 +161,8 @@
     { name: "Squada One", group: "Sporty" },
     { name: "Orbitron", group: "Sporty", axes: "wght@400;700" },
     { name: "Audiowide", group: "Sporty" },
-    { name: "Press Start 2P", group: "Sporty" },
-    { name: "Fredericka the Great", group: "Sporty" },
     { name: "Caveat", group: "Handwriting", axes: "wght@400;700" },
-    { name: "Shadows Into Light", group: "Handwriting" },
-    { name: "Indie Flower", group: "Handwriting" },
     { name: "Patrick Hand", group: "Handwriting" },
-    { name: "Gloria Hallelujah", group: "Handwriting" },
-    { name: "Rock Salt", group: "Handwriting" },
-    { name: "Amatic SC", group: "Handwriting", axes: "wght@400;700" },
-    { name: "Homemade Apple", group: "Handwriting" },
-    { name: "Covered By Your Grace", group: "Handwriting" },
     { name: "Bubblegum Sans", group: "Handwriting" }
   ];
   var customFonts = [];
@@ -451,23 +475,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       x.globalCompositeOperation = "source-over";
       x.clearRect(0, 0, W, H);
       if (!img) return;
-      x.filter = "contrast(1.18)";
-      x.drawImage(img, f.x, f.y, f.w, f.h);
-      x.filter = "none";
-      if (color.toUpperCase() !== "#FFFFFF") {
-        x.globalCompositeOperation = "multiply";
-        x.fillStyle = color;
-        x.fillRect(0, 0, W, H);
-        if (isDark(color)) {
-          x.globalCompositeOperation = "screen";
-          x.globalAlpha = 0.10;
-          x.drawImage(img, f.x, f.y, f.w, f.h);
-          x.globalAlpha = 1;
-        }
-        x.globalCompositeOperation = "destination-in";
-        x.drawImage(img, f.x, f.y, f.w, f.h);
-        x.globalCompositeOperation = "source-over";
-      }
+      x.drawImage(tintPhoto(img, color, shape().src, Math.round(f.w), Math.round(f.h)), f.x, f.y, f.w, f.h);
       tintedKey = key;
     }
 
@@ -833,9 +841,10 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
           range("Outline", "strokeW", 0, 8, 0.5, l.strokeW, function (v) { return Number(v) ? v : "off"; }) +
           range("Transparency", "opacity", 0.1, 1, 0.05, l.opacity == null ? 1 : l.opacity, pct) +
           '<div class="eed-field" data-outline' + (l.strokeW > 0 ? "" : ' hidden') + '><label>Outline color</label>' + colorRow(l.stroke, "stroke") + "</div>" +
-          '<div class="eed-field"><label>Use another font: any Google Font, by name</label><div class="eed-inline"><input type="text" data-gfont placeholder="e.g. Yellowtail"><button type="button" class="eed-btn" data-act="gfont">Load</button></div></div>' +
+          // any font: staff only (the mockup tool), since they know what will sew well
+          (opts.anyFont ? '<div class="eed-field"><label>Use another font: any Google Font, by name</label><div class="eed-inline"><input type="text" data-gfont placeholder="e.g. Yellowtail"><button type="button" class="eed-btn" data-act="gfont">Load</button></div></div>' +
           '<div class="eed-field"><label>Or upload a font file (.ttf, .otf, .woff)</label><input type="file" data-ffile accept=".ttf,.otf,.woff,.woff2"></div>' +
-          '<div class="eed-msg" data-fmsg></div></details>';
+          '<div class="eed-msg" data-fmsg></div>' : "") + '</details>';
     }
 
     function setColorUI(name, hex) {
@@ -1392,6 +1401,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
         if (!v3dBox || shapeName !== shapeAtOpen) return null;
         return m.open(v3dBox, {
           shape: shapeName, color: color, photoFront: sh.src, photoBack: photoBack,
+          insideFront: INSIDE[sh.src] || null, insideColor: INSIDE_COLOR,
           artFront: sideArt("front"), artBack: sh.back ? sideArt("back") : null,
           onSlow: function () { close3d("3D is a bit slow on this computer, so here's the flat picture. Use Front and Back above to flip it."); draw(); }
         });
@@ -1538,5 +1548,5 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     };
   }
 
-  window.EEDesigner = { create: create, shapes: Object.keys(SHAPES) };
+  window.EEDesigner = { create: create, shapes: Object.keys(SHAPES), tintPhoto: tintPhoto };
 })();
