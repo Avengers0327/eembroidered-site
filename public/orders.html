@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Orders | Everything Embroidered</title>
-<link rel="stylesheet" href="style.css?v=202612121841">
-<link rel="stylesheet" href="staff.css?v=202612121841">
+<link rel="stylesheet" href="style.css?v=202612122157">
+<link rel="stylesheet" href="staff.css?v=202612122157">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -46,6 +46,14 @@
   .pill.due { background: #FFF8E8; color: #6B5B33; border: 2px solid var(--thread-gold); }
   .pill.late { background: #FFF3F1; color: #B03A2E; border: 2px solid #B03A2E; }
   .pill.staff { background: #EEF2F6; color: var(--navy); }
+  .pill.test { background: #F3EEFA; color: #5B3E8A; border: 2px dashed #8E6BC2; }
+  .pill.pay { background: #EEF6F0; color: #2E6B45; }
+  .pay-box { margin-top: 16px; border: 2px solid var(--line); border-radius: 14px; padding: 14px 16px; background: #FDFCF9; }
+  .pay-box.paid { border-color: #2E8B57; background: #F1FAF4; }
+  .pay-box .pay-title { font-weight: 700; color: var(--navy); font-size: 1.1rem; }
+  .pay-box .pay-sub { color: #57534A; margin-top: 2px; }
+  .pay-box .pay-url { font-family: monospace; font-size: 0.9rem; word-break: break-all; background: #fff; border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+  .pay-box .more { margin-top: 10px; }
 
   .contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
 
@@ -126,12 +134,13 @@
   <div id="list"></div>
 </div>
 
-<script src="staff.js?v=202612121841"></script>
+<script src="staff.js?v=202612122157"></script>
 <script>
 (function () {
   "use strict";
 
   var orders = [];
+  var square = false;    // card pay links are set up (Square secrets added)
   var tab = "new";
   var seen = null;       // order ids we already know about (to announce new ones)
   var editing = false;   // don't redraw while someone is typing a note
@@ -163,6 +172,40 @@
     var late = days <= 2 && o.status !== "done" && o.status !== "cancelled";
     return '<span class="pill ' + (late ? "late" : "due") + '">' + (late && days < 0 ? "⚠ LATE — " : late ? "⚠ SOON — " : "") + esc(txt) + "</span>";
   }
+  function cents(p) { var n = parseFloat(String(p || "").replace(/[^0-9.]/g, "")); return n > 0 && n <= 20000 ? Math.round(n * 100) : 0; }
+  function money(c) { return "$" + (c / 100).toFixed(c % 100 ? 2 : 0); }
+
+  // Paid? Pay link? What staff can do about payment.
+  function payHtml(o, phone, first) {
+    if (o.status === "cancelled") return "";
+    if (o.paid) {
+      return '<div class="pay-box paid"><div class="pay-title">✅ Paid' + (o.paid.amount ? " " + money(o.paid.amount) : "") +
+        (o.paid.how === "online" ? " online by card" : " in store") + "</div>" +
+        '<div class="pay-sub">' + esc(when(o.paid.at)) + "</div>" +
+        (o.paid.how === "store" ? '<div class="more"><button class="bigbtn small plain" data-act="unpaid">↩ Not paid after all</button></div>' : "") + "</div>";
+    }
+    var amt = cents(o.price);
+    var wants = o.pay === "online" ? "Customer wants to <b>pay online by card</b>." : "Customer will <b>pay in store at pickup</b>.";
+    var h = '<div class="pay-box"><div class="pay-title">💵 Not paid yet' + (amt ? " · " + money(amt) : "") + "</div>" +
+      '<div class="pay-sub">' + wants + (amt ? "" : " Type the price above first.") + "</div>";
+    var link = o.payLink && o.payLink.url && o.payLink.amount === amt ? o.payLink : null;
+    if (link) {
+      var msg = "Hi " + first + ", this is Everything Embroidered at Paramus Park. Your order " + o.id + " comes to " + money(amt) + ". You can pay securely here: " + link.url;
+      h += '<div class="pay-url">' + esc(link.url) + "</div>" +
+        '<div class="more">' +
+          '<a class="bigbtn small" href="sms:' + phone + "?&body=" + encodeURIComponent(msg) + '">💬 Text the pay link</a>' +
+          '<button class="bigbtn small plain" data-act="copylink" data-url="' + esc(link.url) + '">📋 Copy link</button>' +
+        "</div>" +
+        '<div class="pay-sub" style="margin-top:8px;">Made ' + esc(when(link.created)) + ". It switches to ✅ Paid by itself once they pay.</div>";
+    }
+    h += '<div class="more">' +
+      (square && amt && !link ? '<button class="bigbtn small' + (o.pay === "online" ? "" : " plain") + '" data-act="paylink">💳 Make a card pay link for ' + money(amt) + "</button>" : "") +
+      '<button class="bigbtn small plain" data-act="paid">✔ Mark paid in store' + (amt ? " (" + money(amt) + ")" : "") + "</button>" +
+      "</div>";
+    if (!square && o.pay === "online") h += '<div class="pay-sub" style="margin-top:8px;">Card pay links need Square to be connected (see SETUP.md).</div>';
+    return h + "</div>";
+  }
+
   function digits(p) { return String(p || "").replace(/\D/g, ""); }
   function thumb(url) { return url.replace("/upload/", "/upload/w_400,f_auto,q_auto/"); }
 
@@ -195,7 +238,9 @@
       '<div class="o-head"><div class="o-name">' + esc(o.customer.name) + "</div>" +
       '<div class="o-id">Order ' + esc(o.id) + "</div></div>" +
       '<div class="o-when">Ordered ' + esc(when(o.created)) +
-        (o.source === "staff" ? ' <span class="pill staff">Taken by staff</span>' : "") + duePill(o) + "</div>" +
+        (o.source === "staff" ? ' <span class="pill staff">Taken by staff</span>' : "") +
+        (o.source === "test" ? ' <span class="pill test">Test order</span>' : "") +
+        (o.paid ? ' <span class="pill pay">✅ Paid</span>' : "") + duePill(o) + "</div>" +
       '<div class="print-only"><b>Phone:</b> ' + esc(o.customer.phone) + (o.customer.email ? " &nbsp; <b>Email:</b> " + esc(o.customer.email) : "") +
         " &nbsp; <b>Status:</b> " + NAMES[o.status] + "</div>" +
 
@@ -214,6 +259,7 @@
         '<div class="field"><label>Price quoted</label>' +
           '<input type="text" data-f="price" inputmode="decimal" placeholder="$" value="' + esc(o.price || "") + '"></div>' +
       "</div>" +
+      payHtml(o, phone, first) +
 
       '<div class="actions">' +
         (next ? '<button class="bigbtn ' + next.cls + '" data-act="next">' + next.label + "</button>" : "") +
@@ -285,6 +331,7 @@
       seen = {};
       fresh.forEach(function (o) { seen[o.id] = 1; });
       orders = fresh;
+      square = !!data.square;
       $("when").textContent = "Updated " + new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
       if (!editing) render();
     }).catch(function (err) {
@@ -341,6 +388,25 @@
       setTimeout(function () { btn.classList.remove("confirm"); btn.textContent = "✖ Cancel order"; }, 4000);
       return;
     }
+    if (act === "copylink") {
+      var url = btn.getAttribute("data-url");
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { EEStaff.toast("Link copied ✓"); }, function () { window.prompt("Copy this link:", url); });
+      return;
+    }
+    if (act === "paylink") {
+      btn.disabled = true; btn.textContent = "Making the link…";
+      EEStaff.api("/api/orders", { action: "paylink", id: id }).then(function (data) {
+        orders = orders.map(function (x) { return x.id === id ? data.order : x; });
+        EEStaff.toast("Pay link ready ✓ Text it to the customer.");
+        render();
+      }).catch(function (err) { EEStaff.toast(err.message); btn.disabled = false; render(); });
+      return;
+    }
+    if (act === "paid" || act === "unpaid") {
+      btn.disabled = true;
+      update(id, { paid: act === "paid" }, act === "paid" ? "Marked as paid ✓" : "Marked as not paid").then(render, function () { btn.disabled = false; });
+      return;
+    }
     var to = act === "next" ? NEXT[o.status].to : act === "back" ? BACK[o.status] : "cancelled";
     btn.disabled = true;
     update(id, { status: to }, "Moved to “" + NAMES[to] + "”").then(render, function () { btn.disabled = false; });
@@ -356,7 +422,7 @@
     var o = orders.filter(function (x) { return x.id === id; })[0];
     if (!o || (o[f] || "") === e.target.value.trim()) return;
     var change = {}; change[f] = e.target.value;
-    update(id, change, "Saved ✓").catch(function () {});
+    update(id, change, "Saved ✓").then(function () { if (!editing) render(); }, function () {});
   });
 
   EEStaff.requireLogin(function () {

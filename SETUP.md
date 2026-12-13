@@ -237,6 +237,26 @@ Open `shop-config.js`, change `open: false` to `open: true`, and push. Until the
 
 Prices, products, colors and sizes are all in `shop-config.js` too.
 
+To see the shop exactly as customers will, use **Preview the online shop** on the staff home page (`/order?preview=1`). Orders placed from the preview are real but show a **Test order** label on the Orders page, so cancel them when you're done. The cart is saved on the device, so a reload or coming back the next day keeps it (it clears after 30 days or once the order is placed).
+
+### Payment: at pickup, or by card with Square
+
+Nobody pays when they place an order, because the price is only final once staff look at the design. At checkout the customer picks one of two options:
+
+- **Pay in store at pickup.** This is the default, and the only option until Square is connected.
+- **Pay online by card.** On the Orders page, staff type the price and tap **💳 Make a card pay link**, then **💬 Text the pay link**. The customer pays on Square's own secure page (card, Apple Pay, Google Pay). The order switches to **✅ Paid** by itself the next time the Orders page refreshes.
+
+Any order can also be marked **✔ Paid in store**.
+
+To turn on card payments:
+
+1. Sign in at developer.squareup.com with the shop's Square account and create an application (any name).
+2. Under **Credentials**, switch to **Production** and copy the **Access token**. Under **Locations**, copy the Paramus Park **Location ID**.
+3. In Cloudflare, open the Worker, then **Settings → Variables and Secrets**. Add `SQUARE_ACCESS_TOKEN` and `SQUARE_LOCATION_ID`, both as type **Secret**. Never put the token in this repo.
+4. Optional, to test with fake cards first: use the **Sandbox** token and location instead, and add a variable `SQUARE_ENV` with the value `sandbox`. Delete it when you switch to the real ones.
+
+Square's usual card fee applies. The money lands in the same Square account as the in-store register.
+
 ## Mockups: front, back and 3D
 
 - Every item except the towel has a **Front / Back** switch above the picture. Each side keeps its own design, and orders save a picture of both sides. Staff exports (PNG, JPG, .DST) use whichever side is showing.

@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Shop | Everything Embroidered</title>
-<link rel="stylesheet" href="style.css?v=202612121841">
-<link rel="stylesheet" href="staff.css?v=202612121841">
+<link rel="stylesheet" href="style.css?v=202612122157">
+<link rel="stylesheet" href="staff.css?v=202612122157">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -183,6 +183,20 @@
   .hp { position: absolute; left: -9999px; opacity: 0; height: 0; width: 0; }
   [hidden] { display: none !important; }
 .sw-note{margin:10px 0 0;font-size:.88rem;color:#57534A}
+  /* ---------- how to pay ---------- */
+  .pay-pick { border: 0; padding: 0; margin: 6px 0 18px; }
+  .pay-pick legend { font-weight: 600; font-size: 0.92rem; color: var(--navy); margin-bottom: 8px; }
+  .pay-opt { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 14px 16px; cursor: pointer; margin-bottom: 10px; }
+  .pay-opt:has(input:checked) { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+  .pay-opt input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--navy); flex-shrink: 0; }
+  .pay-opt .pt { display: block; color: var(--navy); }
+  .pay-opt small { display: block; color: #57534A; font-size: 0.88rem; margin-top: 2px; }
+  .pay-opt.off { opacity: 0.6; cursor: default; }
+  .pay-opt .cards { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+  .pay-opt .cards i { font-style: normal; font-size: 0.68rem; font-weight: 700; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #57534A; background: var(--cream); }
+  .steps { list-style: none; padding: 0; margin: 18px 0 0; counter-reset: st; text-align: left; display: grid; gap: 12px; }
+  .steps li { counter-increment: st; display: flex; gap: 12px; align-items: flex-start; background: #fff; border-radius: 10px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .steps li::before { content: counter(st); background: var(--terracotta); color: #fff; font-weight: 700; border-radius: 50%; min-width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
 </style>
 </head>
 <body>
@@ -270,7 +284,7 @@
 
         <div class="p-err" id="pErr"></div>
         <button class="add-btn" id="addBtn">Add to cart</button>
-        <p class="pay-line">No payment online. We confirm your price, then you pay at pickup.</p>
+        <p class="pay-line" data-payline>Nothing to pay now. We confirm your price first, then you pay at pickup.</p>
 
         <div style="margin-top:26px;">
           <details class="acc" open>
@@ -300,7 +314,7 @@
     <div class="co">
       <div>
         <h1>Checkout</h1>
-        <p style="color:#4A453C; margin-bottom:22px;" id="payNote"></p>
+        <p style="color:#4A453C; margin-bottom:22px;">Tell us how to reach you. We'll call or text to confirm your design and exact price before we start.</p>
         <div class="co-field"><label for="cName">Full name</label><input type="text" id="cName" autocomplete="name"></div>
         <div class="co-two">
           <div class="co-field"><label for="cPhone">Phone number</label><input type="tel" id="cPhone" autocomplete="tel" placeholder="(201) 000-0000"></div>
@@ -308,6 +322,14 @@
         </div>
         <div class="co-field"><label for="cDate">Need it by <span>(optional)</span></label><input type="date" id="cDate"></div>
         <div class="co-field"><label for="cNotes">Order notes <span>(optional)</span></label><textarea id="cNotes"></textarea></div>
+        <fieldset class="pay-pick" id="payPick">
+          <legend>How would you like to pay?</legend>
+          <label class="pay-opt"><input type="radio" name="pay" value="pickup" checked>
+            <span><b class="pt">Pay in store at pickup</b><small>Cash or card when you collect your order at Paramus Park.</small></span></label>
+          <label class="pay-opt" id="payOnline"><input type="radio" name="pay" value="online">
+            <span><b class="pt">Pay online by card <span class="cards"><i>VISA</i><i>MC</i><i>AMEX</i><i>Apple Pay</i></span></b>
+            <small id="payOnlineNote">Once we confirm your price, we'll text you a secure Square payment link. Pay from your phone, then just grab your order.</small></span></label>
+        </fieldset>
         <input type="text" class="hp" id="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
         <div class="p-err" id="coErr"></div>
         <button class="add-btn" id="place">Place order</button>
@@ -331,7 +353,7 @@
       <h1>Thank you! We got your order.</h1>
       <p style="margin:0;">Your order number is</p>
       <div class="num" id="doneId"></div>
-      <p id="donePay"></p>
+      <ol class="steps" id="doneSteps"></ol>
       <p style="color:#57534A;">Questions? Call or text <a href="tel:2019163221" style="text-decoration:underline;"><b>(201) 916-3221</b></a>.</p>
       <a class="btn" id="doneBtn" style="background:var(--terracotta); color:#fff; margin-top:10px;" href="/">Back to the website</a>
     </div>
@@ -346,7 +368,7 @@
   <div class="drawer-body" id="drawerLines"></div>
   <div class="drawer-foot" id="drawerFoot">
     <div class="sum-row"><span>Estimated from</span><span id="drawerTotal"></span></div>
-    <p class="sum-note">Final price confirmed before we start. Pay at pickup.</p>
+    <p class="sum-note" data-payline>Final price confirmed before we start. Pay at pickup.</p>
     <button class="add-btn navy" id="toCheckout">Checkout</button>
     <button class="add-btn ghost" id="keepShopping" style="margin-top:10px;">Keep shopping</button>
   </div>
@@ -388,9 +410,9 @@
   </div>
 </footer>
 
-<script src="gallery-config.js?v=202612121841"></script>
-<script src="staff.js?v=202612121841"></script>
-<script src="designer.js?v=202612121841"></script>
+<script src="gallery-config.js?v=202612122157"></script>
+<script src="staff.js?v=202612122157"></script>
+<script src="designer.js?v=202612122157"></script>
 <script>
 (function () {
   "use strict";
@@ -399,6 +421,8 @@
   var cfg = window.GALLERY_CONFIG || {};
   var shop = null;
   var staffMode = false;
+  var signedIn = false;   // staff (or staff previewing): sees setup notes
+  var previewMode = /[?&]preview=1/.test(location.search);   // staff looking at the customer view
   var cart = [];        // finished lines
   var cur = null;       // { product, color, size, qty } on the product page
   var designer = null;
@@ -594,6 +618,8 @@
         if (bl[1]) { line.blobBack = bl[1]; line.previewBack = URL.createObjectURL(bl[1]); }
         done();
       });
+    } else if (p.shape) {
+      tintedSrc(photoOf(p), cur.color.hex, function (url) { line.preview = url; done(); });
     } else done();
   });
 
@@ -618,7 +644,50 @@
       '<span style="font-weight:600; color:var(--navy);">' + (l.from ? "from $" + (l.from * l.qty) : "quote") + "</span></div></div></div>";
   }
 
+  /* The cart is kept on this device (IndexedDB holds the design pictures),
+     so a reload or coming back tomorrow doesn't lose it. */
+  var CART_KEY = "cart";
+  function cartDb() {
+    return new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(); return; }
+      var r = indexedDB.open("ee-shop", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("c"); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function saveCart() {
+    var lines = cart.map(function (l) {
+      var c = Object.assign({}, l);
+      if (c.blob) c.preview = "";
+      c.previewBack = "";
+      return c;
+    });
+    cartDb().then(function (db) {
+      db.transaction("c", "readwrite").objectStore("c").put({ at: Date.now(), lines: lines }, CART_KEY);
+    }).catch(function () {});
+  }
+  function loadCart() {
+    return cartDb().then(function (db) {
+      return new Promise(function (res) {
+        var q = db.transaction("c").objectStore("c").get(CART_KEY);
+        q.onsuccess = function () {
+          var v = q.result;
+          if (!v || Date.now() - v.at > 30 * 864e5) { res([]); return; }   // a month old: start fresh
+          res((v.lines || []).map(function (l) {
+            if (l.blob) l.preview = URL.createObjectURL(l.blob);
+            if (l.blobBack) l.previewBack = URL.createObjectURL(l.blobBack);
+            l.files = l.files || [];
+            return l;
+          }));
+        };
+        q.onerror = function () { res([]); };
+      });
+    }).catch(function () { return []; });
+  }
+
   function paintCart() {
+    saveCart();
     var n = count();
     document.querySelectorAll("[data-count]").forEach(function (e) { e.textContent = n; });
     $("cartFab").classList.toggle("has", n > 0);
@@ -694,14 +763,20 @@
       return EEStaff.api("/api/orders", {
         action: "create", hp: $("hp").value,
         order: {
+          pay: payChoice(), preview: previewMode,
           customer: { name: name, phone: phone, email: $("cEmail").value.trim() },
           neededBy: $("cDate").value, notes: $("cNotes").value.trim(), items: items
         }
       });
     }).then(function (data) {
       $("doneId").textContent = data.id;
-      $("donePay").textContent = shop.payNote || "";
-      if (staffMode) { $("doneBtn").textContent = "See all orders"; $("doneBtn").href = "orders.html"; }
+      var online = payChoice() === "online";
+      $("doneSteps").innerHTML = [
+        "We'll call or text you at <b>" + esc(phone) + "</b> to go over your design and confirm your exact price.",
+        online ? "Then we'll text you a secure Square link to pay by card." : "We start making it once you say it looks right.",
+        "We let you know when it's ready. " + (online ? "Just come grab it" : "Pay when you pick it up") + " at Everything Embroidered, 700 Paramus Park, Paramus."
+      ].map(function (t) { return "<li><span>" + t + "</span></li>"; }).join("");
+      if (signedIn) { $("doneBtn").textContent = "See all orders"; $("doneBtn").href = "orders.html"; }
       cart = []; cur = null;
       paintCart();
       btn.disabled = false; btn.textContent = "Place order";
@@ -712,10 +787,6 @@
     });
   });
 
-  // Don't lose a cart by accident.
-  window.addEventListener("beforeunload", function (e) {
-    if (cart.length) { e.preventDefault(); e.returnValue = ""; }
-  });
 
   /* ---------- pages (so the Back button works) ---------- */
   function route() {
@@ -733,24 +804,44 @@
   }
   window.addEventListener("hashchange", route);
 
+  function payChoice() {
+    var r = document.querySelector('input[name="pay"]:checked');
+    return r ? r.value : "pickup";
+  }
+
   function begin() {
-    $("payNote").textContent = shop.payNote || "";
+    // Card payments show only once Square is set up (staff see a note instead).
+    var card = !!shop.cardPay;
+    $("payOnline").hidden = !card && !signedIn;
+    $("payOnline").classList.toggle("off", !card);
+    $("payOnline").querySelector("input").disabled = !card;
+    if (!card) $("payOnlineNote").innerHTML = "<b>Staff only:</b> customers will see this choice once Square is connected (see SETUP.md). Until then everyone pays at pickup.";
+    if (card) document.querySelectorAll("[data-payline]").forEach(function (e) {
+      e.textContent = e.textContent.replace(/(p|P)ay at pickup\./, "$1ay at pickup or online by card.");
+    });
     $("cDate").min = new Date().toISOString().slice(0, 10);
     paintGrid();
-    paintCart();
-    route();
+    if (staffMode && !previewMode) CART_KEY = "cart-staff";
+    loadCart().then(function (saved) {
+      cart = saved.concat(cart);
+      paintCart();
+      route();
+    });
   }
 
   fetch("/api/shop").then(function (r) { return r.json(); }).then(function (data) {
     shop = data;
-    var wantsStaff = /[?&]staff=1/.test(location.search);
+    var wantsStaff = /[?&]staff=1/.test(location.search) && !previewMode;
     if (shop.open && !wantsStaff) { begin(); return; }
     // Closed to the public (or staff asked for staff mode). The server only
     // sends this page to signed-in staff in that case.
     EEStaff.requireLogin(function () {
-      staffMode = true;
+      staffMode = !previewMode;
+      signedIn = true;
       $("staffNote").hidden = false;
-      $("staffNote").innerHTML = (shop.open
+      $("staffNote").innerHTML = (previewMode
+        ? "👀 <b>Preview:</b> this is exactly what customers will see" + (shop.open ? "." : " once the shop opens.") + " Orders you place here are marked <b>Test</b> on the Orders page."
+        : shop.open
         ? "Staff mode: you're taking this order for a customer."
         : "Staff only: customers can't see the shop yet. Orders placed here are real and show up on the Orders page.") +
         ' &nbsp; <a href="staff.html" style="text-decoration:underline; font-weight:600;">Staff home</a>';

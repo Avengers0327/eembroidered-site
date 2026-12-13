@@ -102,7 +102,7 @@
   // The same menu on every staff page.
   var LINKS = [
     ["/staff", "Portal"], ["/orders", "Orders"], ["/order?staff=1", "Take an order"],
-    ["/mockup", "Mockups"], ["/admin", "Photos"]
+    ["/order?preview=1", "Shop preview"], ["/mockup", "Mockups"], ["/admin", "Photos"]
   ];
   function paintNav() {
     var bar = document.querySelector(".top-bar");

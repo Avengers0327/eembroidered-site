@@ -11,6 +11,7 @@
    ========================================================== */
 import shop from "../../shop-config.js";
 import { isStaff } from "../lib/auth.js";
+import { squareReady, cents, createPayLink, paidOrders } from "../lib/square.js";
 
 const STATUSES = ["new", "making", "ready", "done", "cancelled"];
 const DEFAULT_NOTIFY = "https://formspree.io/f/xpqvvwnz";
@@ -131,7 +132,8 @@ export async function onRequestPost(context) {
       id: await newId(kv),
       created: now,
       status: "new",
-      source: staff ? "staff" : "web",
+      source: staff ? (o.preview ? "test" : "staff") : "web",
+      pay: o.pay === "online" && squareReady(env) ? "online" : "pickup",
       customer,
       neededBy: str(o.neededBy, 20),
       notes: str(o.notes, 1500),
@@ -169,7 +171,21 @@ export async function onRequestPost(context) {
     });
     const orders = (await Promise.all(wanted.map((k) => kv.get(k.name, "json")))).filter(Boolean);
     orders.sort((a, b) => new Date(b.created) - new Date(a.created));
-    return json({ orders });
+
+    // Ask Square whether any pay links sent out have been paid since.
+    const waiting = orders.filter((o) => o.payLink && o.payLink.orderId && !o.paid && o.status !== "cancelled");
+    if (waiting.length && squareReady(env)) {
+      try {
+        const paid = await paidOrders(env, waiting.map((o) => o.payLink.orderId));
+        for (const o of waiting) {
+          const amt = paid[o.payLink.orderId];
+          if (amt === undefined) continue;
+          o.paid = { how: "online", amount: amt, at: new Date().toISOString() };
+          await save(kv, o);
+        }
+      } catch (e) { /* try again on the next refresh */ }
+    }
+    return json({ orders, square: squareReady(env) });
   }
 
   if (body.action === "update") {
@@ -184,6 +200,24 @@ export async function onRequestPost(context) {
     }
     if (body.staffNote !== undefined) order.staffNote = str(body.staffNote, 1500);
     if (body.price !== undefined) order.price = str(body.price, 20);
+    if (body.paid === true) order.paid = { how: "store", amount: cents(order.price), at: new Date().toISOString() };
+    if (body.paid === false) delete order.paid;
+    await save(kv, order);
+    return json({ ok: true, order });
+  }
+
+  if (body.action === "paylink") {
+    if (!squareReady(env)) return json({ error: "setup", message: "Card payments aren't set up yet. Add SQUARE_ACCESS_TOKEN and SQUARE_LOCATION_ID (see SETUP.md)." }, 503);
+    const order = await kv.get("o:" + str(body.id, 20), "json");
+    if (!order) return json({ error: "missing", message: "That order couldn't be found." }, 404);
+    if (order.paid) return json({ error: "bad", message: "This order is already paid." }, 400);
+    const amount = cents(order.price);
+    if (!amount) return json({ error: "bad", message: "Type the price first (for example 45 or $45.50)." }, 400);
+    try {
+      order.payLink = await createPayLink(env, order, amount);
+    } catch (e) {
+      return json({ error: "square", message: "Couldn't make the pay link: " + e.message }, 502);
+    }
     await save(kv, order);
     return json({ ok: true, order });
   }
