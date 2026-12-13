@@ -62,6 +62,10 @@
       { label: "Center", x: 0.22, y: 0.42, w: 0.56, h: 0.44, fill: 0.9 } ],
       back: { src: "/mockups/tote.webp", zones: [
         { label: "Center", x: 0.22, y: 0.42, w: 0.56, h: 0.44, fill: 0.9 } ] } },
+    // names are hand-glittered, so new words start in a script font with glitter
+    stocking: { src: "/mockups/stocking.webp", widthIn: 12, defaults: { font: "Great Vibes", glitter: "silver" }, zones: [
+      { label: "Cuff", x: 0.22, y: 0.095, w: 0.56, h: 0.14, fill: 0.85 },
+      { label: "Down the stocking", x: 0.25, y: 0.34, w: 0.5, h: 0.40, fill: 0.85 } ] },
     towel: { src: "/mockups/towel.webp", widthIn: 30, zones: [
       { label: "Top center", x: 0.30, y: 0.18, w: 0.40, h: 0.28, fill: 0.9 },
       { label: "Woven band", x: 0.25, y: 0.64, w: 0.50, h: 0.085, fill: 0.85 } ] }
@@ -74,10 +78,12 @@
      Outlines are in the photo's own pixels. */
   var INSIDE_COLOR = "#DCD8D0";
   var INSIDE = {
-    "/mockups/hoodie.webp": [[322,29],[364,19],[427,16],[491,25],[520,48],[529,70],[491,102],[459,121],[427,140],[408,156],[383,137],[357,108],[335,70]]
+    "/mockups/hoodie.webp": { pts: [[322,29],[364,19],[427,16],[491,25],[520,48],[529,70],[491,102],[459,121],[427,140],[408,156],[383,137],[357,108],[335,70]] },
+    // the stocking's fluffy white cuff stays white whatever color the stocking is
+    "/mockups/stocking.webp": { pts: [[110,66],[690,66],[690,268],[110,268]], color: "#FBF9F5" }
   };
   function insideMask(src, img, w, h) {
-    var pts = INSIDE[src];
+    var pts = INSIDE[src] && INSIDE[src].pts;
     if (!pts || !img) return null;
     var c = document.createElement("canvas"); c.width = w; c.height = h;
     var g = c.getContext("2d"), sx = w / img.naturalWidth, sy = h / img.naturalHeight;
@@ -104,7 +110,7 @@
     }
     if (m) {
       var p = plain.getContext("2d");
-      p.globalCompositeOperation = "multiply"; p.fillStyle = INSIDE_COLOR; p.fillRect(0, 0, w, h);
+      p.globalCompositeOperation = "multiply"; p.fillStyle = INSIDE[src].color || INSIDE_COLOR; p.fillRect(0, 0, w, h);
       p.globalCompositeOperation = "destination-in"; p.drawImage(img, 0, 0, w, h);
       p.drawImage(m, 0, 0);
       p.globalCompositeOperation = "source-over";
@@ -112,6 +118,48 @@
     }
     return c;
   }
+
+  /* ---------- glitter: a sparkly fill for hand-glittered names ---------- */
+  var GLITTER = {
+    silver:    { label: "Silver",    base: "#B9BDC4", flecks: ["#FFFFFF", "#6F7580", "#DDE1E8", "#9AA0AB"] },
+    gold:      { label: "Gold",      base: "#C9A24B", flecks: ["#F6E3A1", "#8A6A24", "#E9C766", "#B98A2E"] },
+    champagne: { label: "Champagne", base: "#CDB99A", flecks: ["#FFF6E0", "#9C8660", "#E8D3A9", "#C3C6CC"] },
+    red:       { label: "Red",       base: "#B5122E", flecks: ["#FF6A80", "#6E0A1B", "#E33550", "#8F0E24"] },
+    green:     { label: "Green",     base: "#1F7A46", flecks: ["#7BE0A4", "#0E4125", "#3DAA6E", "#175C35"] }
+  };
+  var glitterTiles = {};
+  function glitterTile(key) {
+    if (glitterTiles[key]) return glitterTiles[key];
+    var g = GLITTER[key], c = document.createElement("canvas"), n = 160;
+    c.width = c.height = n;
+    var x = c.getContext("2d"), seed = 7 + key.length * 131;
+    var rnd = function () { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    x.fillStyle = g.base; x.fillRect(0, 0, n, n);
+    for (var i = 0; i < 1500; i++) {
+      x.globalAlpha = 0.55 + rnd() * 0.45;
+      x.fillStyle = g.flecks[Math.floor(rnd() * g.flecks.length)];
+      var w = 1.5 + rnd() * 2.2, px = rnd() * n, py = rnd() * n;
+      x.fillRect(px, py, w, w * (0.6 + rnd() * 0.8));
+      // wrap, so the tile repeats without seams
+      if (px > n - 4) x.fillRect(px - n, py, w, w);
+      if (py > n - 4) x.fillRect(px, py - n, w, w);
+    }
+    x.globalAlpha = 1;
+    for (var j = 0; j < 55; j++) {              // bright sparkle points
+      x.fillStyle = "rgba(255,255,255," + (0.7 + rnd() * 0.3) + ")";
+      x.beginPath(); x.arc(rnd() * n, rnd() * n, 0.9 + rnd() * 1.1, 0, 6.283); x.fill();
+    }
+    return (glitterTiles[key] = c);
+  }
+  function glitterSwatch(key) {
+    var g = GLITTER[key];
+    return "radial-gradient(circle at 30% 28%, " + g.flecks[0] + " 0 12%, " + g.base + " 40%, " + g.flecks[1] + " 100%)";
+  }
+
+  /* Fonts we host ourselves (public/fonts). To add one: put the .woff2 in
+     public/fonts and add a line here; it then shows up in every font list.
+     Example: { name: "Glitter Script", url: "/fonts/EE-Glitter-Script.woff2" } */
+  var OWN_FONTS = [];
 
   /* ---------- fonts: Google Fonts that digitize well for embroidery ----------
      Kept: solid, even strokes and open letter shapes. Left out on purpose:
@@ -235,6 +283,7 @@
     ".eed-dot.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #C1613D}" +
     ".eed-pick{position:relative;width:32px;height:32px;border-radius:50%;overflow:hidden;border:2px dashed #B5AC9B;cursor:pointer}" +
     ".eed-pick input{position:absolute;inset:-8px;width:56px;height:56px;border:none;padding:0;cursor:pointer}" +
+    ".eed-glit{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}.eed-glit span{font-size:.85rem;font-weight:600;color:#57534A;margin-right:2px}" +
     ".eed-hex{width:92px!important;font-family:monospace!important;font-size:.92rem!important;padding:6px 8px!important}" +
     ".eed-field select optgroup{font-size:.72rem;font-weight:700;font-style:normal;text-transform:uppercase;letter-spacing:.08em;color:#9A948A;background:#F3F0EA}" +
     ".eed-field select option{font-size:1rem;font-weight:400;color:#2A2620;background:#fff;padding-left:14px}" +
@@ -268,14 +317,17 @@
       "box-shadow:0 0 0 1.5px " + SEL + ";border-radius:2px;transform-origin:50% 50%;user-select:text;-webkit-user-select:text;caret-color:" + SEL + "}" +
     ".eed-inline-edit::selection{background:rgba(125,42,232,.28)}";
 
+  OWN_FONTS.forEach(function (f) { FONTS.push({ name: f.name, group: "Specialty", own: true }); });
   function injectCss() {
     if (document.getElementById("eed-css")) return;
     var s = document.createElement("style");
     s.id = "eed-css";
-    s.textContent = CSS;
+    s.textContent = CSS + OWN_FONTS.map(function (f) {
+      return "@font-face{font-family:\"" + f.name + "\";src:url(" + f.url + ") format(\"woff2\");font-display:swap}";
+    }).join("");
     document.head.appendChild(s);
     // the font library
-    var fam = FONTS.map(function (f) { return "family=" + f.name.replace(/ /g, "+") + (f.axes ? ":" + f.axes : ""); }).join("&");
+    var fam = FONTS.filter(function (f) { return !f.own; }).map(function (f) { return "family=" + f.name.replace(/ /g, "+") + (f.axes ? ":" + f.axes : ""); }).join("&");
     var link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = "https://fonts.googleapis.com/css2?" + fam + "&display=swap";
@@ -334,7 +386,14 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
     var zoneIdx = 0, zoneChosen = false;
     var side = "front", other = { layers: [], zoneIdx: 0, zoneChosen: false }; // "other" = the side not on screen
     var history = [], hIndex = -1;
-    var lastFont = FONTS[0].name, lastColor = null;
+    var lastFont = FONTS[0].name, lastColor = null, lastGlitter = "";
+    function applyShapeDefaults(name) {
+      var d = SHAPES[name] && SHAPES[name].defaults;
+      lastGlitter = d && d.glitter || "";
+      if (d) { lastFont = d.font || lastFont; lastColor = d.glitter ? GLITTER[d.glitter].base : lastColor; }
+      else if (lastGlitter === "") { /* keep the user's last plain font and color */ }
+    }
+    applyShapeDefaults(shapeName);
 
     /* ---------- build the preview ---------- */
     root.innerHTML = "";
@@ -528,8 +587,20 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
             for (var k = 0; k < s.length; k++) { c[fn](s[k], cx, y); cx += c.measureText(s[k]).width + l.spacing; }
           };
           if (l.strokeW > 0) { c.strokeStyle = l.stroke; c.lineWidth = l.strokeW * 2; draw("strokeText"); }
-          c.fillStyle = l.color;
-          draw("fillText");
+          if (l.glitter && GLITTER[l.glitter]) {
+            c.save();
+            c.shadowColor = "rgba(0,0,0,0.38)"; c.shadowBlur = Math.max(1.5, l.size * 0.035); c.shadowOffsetY = Math.max(1, l.size * 0.012);
+            c.fillStyle = c.createPattern(glitterTile(l.glitter), "repeat");
+            draw("fillText");
+            c.restore();
+            c.save();
+            c.strokeStyle = "rgba(40,28,10,0.28)"; c.lineWidth = Math.max(0.8, l.size * 0.008);
+            draw("strokeText");
+            c.restore();
+          } else {
+            c.fillStyle = l.color;
+            draw("fillText");
+          }
           if (l.underline || l.strike) {
             var th = Math.max(1, l.size * 0.06), lw = t.widths[i];
             if (l.underline) c.fillRect(x, y + l.size * 0.4 - th / 2, lw, th);
@@ -728,7 +799,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       var c = zoneCenter();
       var l = {
         id: nextId++, type: "text", text: text || "Your text", font: lastFont, size: 40, bold: false, italic: false,
-        align: "center", spacing: 0, lineHeight: 1.15, color: lastColor || (isDark(color) ? "#FFFFFF" : "#1C2B3A"),
+        align: "center", spacing: 0, lineHeight: 1.15, color: lastColor || (isDark(color) ? "#FFFFFF" : "#1C2B3A"), glitter: lastGlitter,
         stroke: isDark(color) ? "#1C2B3A" : "#FFFFFF", strokeW: 0, cx: c.x, cy: c.y, rot: 0
       };
       // start small enough to sit inside the stitch area
@@ -802,7 +873,18 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       return '<div class="eed-colors" data-colors="' + name + '">' +
         THREADS.map(function (c) { return '<button type="button" class="eed-dot' + (c === current ? " on" : "") + '" data-c="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join("") +
         '<label class="eed-pick" title="Pick any color"><input type="color" value="' + current + '" data-picker="' + name + '"></label>' +
-        '<input type="text" class="eed-hex" value="' + current + '" data-hex="' + name + '" maxlength="7" aria-label="Color code"></div>';
+        '<input type="text" class="eed-hex" value="' + current + '" data-hex="' + name + '" maxlength="7" aria-label="Color code"></div>' +
+        (name === "color" && selected && selected.type === "text"
+          ? '<div class="eed-glit"><span>Glitter</span>' + Object.keys(GLITTER).map(function (k) {
+              return '<button type="button" class="eed-dot eed-gdot' + (selected.glitter === k ? " on" : "") + '" data-g="' + k + '" style="background:' + glitterSwatch(k) + '" title="' + GLITTER[k].label + ' glitter" aria-label="' + GLITTER[k].label + ' glitter"></button>';
+            }).join("") + "</div>"
+          : "");
+    }
+    function setGlitterUI(key) {
+      [boxEdit, pop].forEach(function (box) {
+        box.querySelectorAll(".eed-gdot").forEach(function (d) { d.classList.toggle("on", d.getAttribute("data-g") === key); });
+        if (key) box.querySelectorAll('[data-colors="color"] .eed-dot').forEach(function (d) { d.classList.remove("on"); });
+      });
     }
 
     function range(label, key, min, max, step, val, fmt) {
@@ -870,7 +952,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
           if (f) { f.value = v; f.style.fontFamily = "'" + v + "'"; }
         });
       }
-      if (k === "color") lastColor = v;
+      if (k === "color") { lastColor = v; if (l.glitter) { l.glitter = ""; lastGlitter = ""; setGlitterUI(""); } }
       if (k === "strokeW") [boxEdit, pop].forEach(function (box) { var o = box.querySelector("[data-outline]"); if (o) o.hidden = !(l.strokeW > 0); });
       if (k === "text" && editing === l && editor.value !== v) editor.value = v;
       draw(); commitSoon();
@@ -908,6 +990,12 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       var t = e.target.closest("button");
       if (!t || !selected) return;
       var l = selected;
+      if (t.hasAttribute("data-g")) {
+        var gk = t.getAttribute("data-g");
+        l.glitter = gk; l.color = GLITTER[gk].base; lastGlitter = gk; lastColor = l.color;
+        setGlitterUI(gk); setColorUI("color", l.color); setGlitterUI(gk); syncTbar(); draw(); commit();
+        return;
+      }
       if (t.hasAttribute("data-c")) { var c = t.getAttribute("data-c"), name = t.parentNode.getAttribute("data-colors"); setProp(name, c); setColorUI(name, c); return; }
       if (t.hasAttribute("data-t")) { toggleText(t.getAttribute("data-t")); return; }
       if (t.hasAttribute("data-align")) {
@@ -958,7 +1046,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
       if (!l || l.type !== "text") return;
       var si = tbar.querySelector('input[data-tb="size"]');
       if (si && document.activeElement !== si) si.value = Math.round(l.size);
-      var ci = tbar.querySelector(".eed-tb-color i"); if (ci) ci.style.background = l.color;
+      var ci = tbar.querySelector(".eed-tb-color i"); if (ci) ci.style.background = l.glitter && GLITTER[l.glitter] ? glitterSwatch(l.glitter) : l.color;
       ["bold", "italic", "underline", "strike", "upper"].forEach(function (k) {
         var b = tbar.querySelector('[data-tb="' + k + '"]');
         if (b) { b.classList.toggle("on", !!l[k]); b.setAttribute("aria-pressed", !!l[k]); }
@@ -1401,7 +1489,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
         if (!v3dBox || shapeName !== shapeAtOpen) return null;
         return m.open(v3dBox, {
           shape: shapeName, color: color, photoFront: sh.src, photoBack: photoBack,
-          insideFront: INSIDE[sh.src] || null, insideColor: INSIDE_COLOR,
+          insideFront: INSIDE[sh.src] ? INSIDE[sh.src].pts : null, insideColor: INSIDE_COLOR,
           artFront: sideArt("front"), artBack: sh.back ? sideArt("back") : null,
           onSlow: function () { close3d("3D is a bit slow on this computer, so here's the flat picture. Use Front and Back above to flip it."); draw(); }
         });
@@ -1465,6 +1553,7 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
         if (v3d || v3dBox) close3d();
         if (side === "back" && !SHAPES[name].back) swapSides(); // that item has no back: show the front
         shapeName = name;
+        applyShapeDefaults(name);
         zoneIdx = 0; zoneChosen = false; other.zoneIdx = 0; other.zoneChosen = false;
         selected = null;
         var refit = function () {
@@ -1523,10 +1612,15 @@ var ALIGN_ICONS = { left: '<svg viewBox="0 0 20 20" width="20" height="20" fill=
         return f;
       },
       getPlacement: function () {
+        function glitterNote() {
+          var g = [];
+          allLayers().forEach(function (l) { if (l.type === "text" && l.glitter && GLITTER[l.glitter] && g.indexOf(GLITTER[l.glitter].label) < 0) g.push(GLITTER[l.glitter].label); });
+          return g.length ? " · Glitter: " + g.join(", ") : "";
+        }
         var f = sideLayers("front").length, b = sideLayers("back").length;
-        if (f && b) return "Front: " + zoneLabel("front") + " · Back: " + zoneLabel("back");
-        if (b) return "Back: " + zoneLabel("back");
-        return f ? zoneLabel("front") : "";
+        if (f && b) return "Front: " + zoneLabel("front") + " · Back: " + zoneLabel("back") + glitterNote();
+        if (b) return "Back: " + zoneLabel("back") + glitterNote();
+        return f ? zoneLabel("front") + glitterNote() : "";
       },
       getSizeInches: function (sd) {
         return onSide(sd, function () {
