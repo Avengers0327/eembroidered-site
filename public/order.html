@@ -59,7 +59,7 @@
   }
   .p-name { font-weight: 500; color: var(--ink); margin: 12px 0 2px; font-size: 1rem; }
   .p-price { font-weight: 600; color: var(--navy); font-size: 0.98rem; }
-  .p-dots { display: flex; gap: 6px; margin-top: 10px; align-items: center; }
+  .p-dots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
   .p-dots i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.25); display: block; cursor: pointer; }
   .p-dots i.on { box-shadow: 0 0 0 2px var(--cream), 0 0 0 3.5px var(--navy); }
   .p-dots span { font-size: 0.8rem; color: #7A7365; }
@@ -445,12 +445,6 @@
     var list = shop.colors.filter(function (c) { return !names || names.indexOf(c.name) >= 0; });
     return list.length ? list : shop.colors;
   }
-  function frontColors(p) {
-    var names = shop.frontColors || [];
-    var all = productColors(p);
-    var list = all.filter(function (c) { return !names.length || names.indexOf(c.name) >= 0; });
-    return list.length ? list : all;
-  }
   function colorByName(n) { return shop.colors.filter(function (c) { return c.name === n; })[0] || shop.colors[0]; }
 
   // Dye the white photo the chosen color (multiply keeps every fold and shadow).
@@ -481,7 +475,7 @@
     $("grid").innerHTML = shop.products.map(function (p) {
       var def = colorByName(p.defaultColor);
       var dots = p.shape
-        ? '<div class="p-dots">' + frontColors(p).map(function (c) {
+        ? '<div class="p-dots">' + productColors(p).map(function (c) {
             return '<i data-color="' + esc(c.name) + '" style="background:' + c.hex + '"' + (c === def ? ' class="on"' : "") + ' title="' + esc(c.name) + '"></i>';
           }).join("") + "</div>"
         : "";

@@ -18,10 +18,6 @@ export default {
   // Shown on the confirmation screen and the order page.
   payNote: "No payment now. We'll call or text to confirm your price, and you pay in store at pickup.",
 
-  // The colors shown as dots on the shop's main page (names must match
-  // the list below). The product page and mockup tool offer every color.
-  frontColors: ["White", "Black", "Red", "Navy", "Forest Green", "Sport Grey"],
-
   sizes: ["Youth S", "Youth M", "Youth L", "S", "M", "L", "XL", "2XL", "3XL"],
 
   // Every color the designer can show (Gildan names). Not every color is offered on every product: see each product's "colors" list below.
@@ -58,14 +54,17 @@ export default {
 
   // shape: which photo the designer shows (null = no live preview, the
   // customer just describes it). image: photo used when there is no shape.
-  // colors: an optional short list for a product (leave it out to offer every color above). The big list above is every Gildan color; only list colors the shop can actually get. Trim these to what is in stock.
-  // defaultColor: the color shown first in the shop (must be one of frontColors). sized: asks for a size. blurb: the short description on the product page.
+  // colors: the colors the shop offers for that product, shown as dots on the shop page and as swatches on
+  // the product page (leave it out to offer every color above). The mockup tool always offers every color.
+  // defaultColor: the color shown first in the shop (must be in its colors list). sized: asks for a size. blurb: the short description on the product page.
   products: [
-    { id: "tshirt", defaultColor: "Navy",  name: "Custom T-Shirt", from: 25, shape: "tshirt", sized: true,
+    { id: "tshirt", defaultColor: "Navy",
+      colors: ["White","Black","Ash","Sport Grey","Navy","Royal","Light Blue","Red","Orange","Daisy","Irish Green","Purple","Light Pink","Sand","Natural"],
+      name: "Custom T-Shirt", from: 25, shape: "tshirt", sized: true,
       blurb: "A classic tee with your logo, name or design. Add it below and see it on the shirt before you order." },
     { id: "polo", defaultColor: "Red", colors: ["White","Black","Navy","Red","Royal","Forest Green","Sport Grey"],    name: "Custom Polo Shirt", from: 25, shape: "polo", sized: true,
       blurb: "A collared polo for work, teams and events, with your logo on the chest." },
-    { id: "hoodie", defaultColor: "Forest Green",  name: "Custom Hoodie", from: 25, shape: "hoodie", sized: true,
+    { id: "hoodie", defaultColor: "Forest Green", colors: ["White","Black","Sport Grey","Navy","Royal","Red","Maroon","Forest Green"], name: "Custom Hoodie", from: 25, shape: "hoodie", sized: true,
       blurb: "A pullover hoodie with your logo, name or design on the front." },
     { id: "hat", defaultColor: "Black", colors: ["White","Black","Navy","Red","Sport Grey"],     name: "Custom Hat", from: 25, shape: "hat", sized: false,
       blurb: "A baseball cap with your logo or words on the front." },
