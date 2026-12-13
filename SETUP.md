@@ -257,17 +257,6 @@ To turn on card payments:
 
 Square's usual card fee applies. The money lands in the same Square account as the in-store register.
 
-## Glitter stockings and her handwriting
-
-Stockings have a live preview like the shirts: type a name, pick a **glitter** color (silver, gold, champagne, red, green) in the color box, and it's drawn as sparkly letters on the white cuff. The cuff stays white whatever color the stocking is. Orders say which glitter was picked (for example "Cuff · Glitter: Gold").
-
-**Her handwriting as a font.** Until it's added, names use the closest built-in script (Great Vibes). To use the real handwriting:
-1. Go to calligraphr.com (free for a basic set), download their blank template, and have her write the letters in it with a dark pen. Photograph or scan it and upload it. Pick the option for connected letters if it offers one.
-2. Download the result as a font (.ttf), convert it to .woff2 (any online "ttf to woff2" converter), and save it as `public/fonts/EE-Glitter-Script.woff2`.
-3. In `public/designer.js`, find `OWN_FONTS` and change it to `[{ name: "Glitter Script", url: "/fonts/EE-Glitter-Script.woff2" }]`. In the same file, in `SHAPES.stocking`, change `defaults.font` to `"Glitter Script"`. Push.
-
-**The stocking picture** (`public/mockups/stocking.webp`) is a drawn stand-in. For a real one, photograph a blank stocking flat on a plain background, cut out the background (transparent .webp or .png), and replace that file. The white cuff area is set by the `/mockups/stocking.webp` entry in `INSIDE` in `designer.js`; adjust its corner points if the new photo's cuff is in a different spot, and the name zones are in `SHAPES.stocking`.
-
 ## Mockups: front, back and 3D
 
 - Every item except the towel has a **Front / Back** switch above the picture. Each side keeps its own design, and orders save a picture of both sides. Staff exports (PNG, JPG, .DST) use whichever side is showing.
